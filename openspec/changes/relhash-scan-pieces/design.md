@@ -13,10 +13,10 @@ are absent without a look into the table.
 
 Some calls of the crate walk the whole table: the regrowth into a
 larger index, the clearing of a key, the filling of a Bloom filter, the
-shared build of one, and the scan of the records. A host such as
-PostgreSQL answers a cancel only between calls, so a call that walks a
-table of 2 GB keeps a cancel waiting for all of it, 1.5 s for a
-regrowth.
+shared build of one, and the scan of the records. A host answers a
+cancel, or gives its thread to another query, only between calls, so a
+call that walks a table of 2 GB keeps both waiting for all of it, 1.5 s
+for a regrowth.
 
 The first four have a resumable form: one bounded piece a call, over a
 **cursor**, a few words that say where the pass stands and that the
@@ -41,7 +41,7 @@ one call of it can cross any number of chunks.
 
 **Non-Goals:**
 
-- The sort in pieces and its entry points of C stay in Tessera.
+- A sort in pieces over the scan is the host's.
 - No change of the passes already made, of their bounds or of the
   format of a table.
 
@@ -114,13 +114,11 @@ chunk a call, the chunks' headers among them, a cursor from which the
 next call goes on, a table left as it was, and no more pieces than the
 count above.
 
-Tessera's proof of the sort in pieces assumes this model of the scan.
-`relhash` depends on no crate of Tessera, so the model is written in
-the crate's proof and in Tessera's harness, and the two are compared by
-reading in the review of the pull request that changes either. How the
-two keep one model, from the published crate under `cfg(kani)` or as a
-copy checked against it, is decided in Tessera's change
-`bounded-rust-calls` before its sort's proof.
+A host may prove code of its own that calls the scan, such as a sort in
+pieces, by assuming this model. The model lives in the crate's proof,
+which is no part of its API. How such a host keeps its model and this
+one the same, by the crate's own under `cfg(kani)` or by a copy checked
+against it, is the host's to decide.
 
 ### The passes already made
 
@@ -149,8 +147,7 @@ The two bounds come from counts on an Apple M5 Pro over a table of
 records, a regrowth's, took 0.64 million, and the longest piece of the
 check 1.05 million. The clearing of the new index took 11.9 million, or
 3 ms, as a fill of as many words does. It is over the 3 million, and
-accepted: PostgreSQL's own hash table clears the buckets it grows in one
-go too. A cancel waits 3 ms there and not 1.5 s.
+accepted: a cancel waits 3 ms there and not 1.5 s.
 
 What may run between two pieces, and what a pass left half done leaves:
 
@@ -195,14 +192,11 @@ weighs both.
 
 ## Risks / Trade-offs
 
-- [The model of a scan is written twice, here and in Tessera] → the
-  review of either compares them; Tessera's change decides how one
-  model serves both.
-- [The scan in one call takes a new path] → the rule "No cost to
-  Tessera" of `relhash`'s contract asks its loop over a chunk's records
-  to compile no longer than today. Its procedure compares two checkouts
-  of this repository in `tessera-bench`, which can take them once
-  Tessera has the crates from crates.io.
+- [A host writes the model of a scan again for a proof of its own] → the
+  review of either compares them.
+- [The scan in one call takes a new path] → `relhash`'s contract asks
+  its loop over a chunk's records to compile no longer in a host than
+  today, by a review of the host's machine code.
 
 ## Steps
 

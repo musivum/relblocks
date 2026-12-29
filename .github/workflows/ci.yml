@@ -47,7 +47,7 @@ jobs:
       - name: Format, Clippy, debug and release tests
         run: make rust-check
 
-  # The crate relhash alone, as its contract asks ("Free of Tessera", "A
+  # The crate relhash alone, as its contract asks (free of any host, "A
   # small surface"): its tests as the only package, its documentation
   # with every warning an error and its examples, a dry run of its
   # publishing, which builds it from its packed files, a 32-bit target
@@ -95,7 +95,7 @@ jobs:
   # The crate relkernels alone, as for relspill: its tests as the only
   # package, its documentation with every warning an error and its
   # examples, a dry run of its publishing with relhash, the crates of the
-  # workspace it links, as its contract asks ("Free of Tessera"), and its
+  # workspace it links, as its contract asks (free of any host), and its
   # public API against the snapshot beside its spec. Its tests take their
   # values from edgecases, a git dependency of the tests that packing
   # leaves out, so they run here and not from the packed files.
@@ -261,7 +261,7 @@ jobs:
   # The proofs by Kani: of the hash table's checks (relhash's
   # table/proofs.rs), for every value its blocks may hold, the checks
   # keep each read inside its block and nothing panics; of relspill's
-  # (its proofs.rs); of relkernels' prepared divisors of int4 and int8
+  # (its proofs.rs); of relkernels' prepared divisors of i32 and i64
   # by a power of two (int32/ and int64/divisor/proofs.rs), the quotient
   # and remainder of every dividend the truncating ones; of the walk
   # over a selection word that unsafe readers trust (reader/proofs.rs),

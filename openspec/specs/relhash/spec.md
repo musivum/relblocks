@@ -31,10 +31,10 @@ takes. [design.md](design.md) explains the whole and the reasons.
 ## Requirements
 
 ### Requirement: A crate of its own
-The table SHALL be the Rust crate `relhash`, which depends on no crate
-of Tessera, and SHALL build, pass its tests and pack alone on targets
-whose pointers are 64 bits wide; on any other target it SHALL fail to
-build, with an error that says why.
+The table SHALL be the Rust crate `relhash`, which depends on no
+database and no crate of one, and SHALL build, pass its tests and pack
+alone on targets whose pointers are 64 bits wide; on any other target it
+SHALL fail to build, with an error that says why.
 
 Its documentation SHALL be complete by itself, as [the crate's
 page](../../../crates/relhash/src/lib.rs) maps it: every public item
@@ -46,7 +46,7 @@ every example in it SHALL run as a test.
 #### Scenario: The crate packs alone
 - **WHEN** the crate is packed, as for publishing
 - **THEN** it builds from the packed files and the crates it names,
-  none of them Tessera's
+  none of them a database's
 - **Verified by:**
   `.github/workflows/ci.yml::cargo publish --dry-run --locked -p relhash`
 
@@ -841,7 +841,7 @@ fewer than one in 100 absent keys SHALL pass.
 
 #### Scenario: Every key of the table passes
 - **WHEN** a filter is filled from a table of 5000 keys over several
-  chunks, of int8 keys, or of a NULL key under the rule of a grouping,
+  chunks, of `i64` keys, or of a NULL key under the rule of a grouping,
   or by adding rows, and its rows are probed with some rows not selected
 - **THEN** every key passes, and the rows not selected stay out of the
   mask

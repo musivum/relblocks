@@ -36,7 +36,7 @@ any bytes and the errors.
 
 ### Requirement: A crate of its own
 The spill SHALL be the Rust crate `relspill`, which depends on no crate
-of this repository but `relhash`, and on none of Tessera. It SHALL
+of this repository but `relhash`, and on none of a database. It SHALL
 build, pass its tests and be packaged with `relhash` alone, on targets
 with 64-bit pointers; on any other target it SHALL fail to build, with
 an error that says why. Its documentation SHALL be complete by itself:
@@ -382,12 +382,11 @@ refer into its values, to a byte aligned to 8 or to their end, by a
 value that ends inside them.
 
 #### Scenario: A pair read back
-- **WHEN** rows of a column by value and of a varlena, PostgreSQL's
-  value of variable length that starts with its length, with NULLs,
-  are appended to a chunk, and the chunk is checked with its values and
-  read by windows
-- **THEN** every word, NULL and value is the one written, a varlena a
-  place of its bytes in the values
+- **WHEN** rows of a column by value and of a column by reference, with
+  NULLs, are appended to a chunk, and the chunk is checked with its
+  values and read by windows
+- **THEN** every word, NULL and value is the one written, a value by
+  reference a place of its bytes in the values
 - **Verified by:**
   `crates/relspill/src/spill_columns.rs::a_chunk_read_back_is_checked_then_read_by_windows`
 
