@@ -12,9 +12,7 @@ it at work, and the text of each item holds its rules and limits. The
 spec says what the crate promises ([spec.md](spec.md)), and the contract
 what its code must keep ([contract.md](contract.md)). This page says how
 the crate is built and why. How a word is taken whole by vector code is
-told where the code is, in `crates/relkernels/src/simd/mod.rs`, and what
-the kernels give to C in
-[docs/kernels.md](https://github.com/musivum/tessera/blob/main/docs/kernels.md).
+told where the code is, in `crates/relkernels/src/simd/mod.rs`.
 
 ## The problem
 
@@ -25,42 +23,32 @@ takes them with all of that, or writes them again.
 
 ## Goals and what they cost
 
-- **Any engine takes the crate as it is.** It knows no storage format,
-  no record and no error code of an engine. The cost: what PostgreSQL
-  adds to a kernel lives in another crate, `tessera-kernels`, and some
-  values pass a border of crates on their way.
-- **One copy of each kernel.** Tessera uses the same functions as
-  another engine, with no second set to keep in step. The cost: a change
-  another engine asks for is judged by Tessera's loops too.
-- **No cost to Tessera.** A hot loop compiles as it would inside
-  Tessera. The cost: the crate's API has the shape that Tessera's loops
-  need, not one drawn for a newcomer.
+- **Any engine takes the crate as it is.** It works on primitive types
+  of Rust, and knows no storage format, no record and no error code of
+  an engine. The cost: what an engine adds to a kernel lives with the
+  engine, and some values pass a border of crates on their way.
+- **One copy of each kernel.** Every engine uses the same functions,
+  with no second set to keep in step. The cost: a change one engine asks
+  for is judged by the loops of the others too.
+- **No cost to a host.** A hot loop compiles as it would inside the
+  engine that calls it, its **host**. The cost: the crate's API has the
+  shape that hot loops need, not one drawn for a newcomer.
 
 ## The whole
 
 ```
- tessera-capi          tessera-parquet         another engine
-      |                       |                      |
- tessera-kernels              |                      |
-   numeric   bytes of numeric |                      |
-   decimal   states of records|                      |
-   error     SQLSTATEs        |                      |
-   float, calendar            |                      |
-   accumulate, sort, ...      |                      |
-      |                       |                      |
-      +-----------------------+----------------------+
-                              |
-                         relkernels
-   ColumnReader, int, set, count, cast, decimal, text, simd
-                              |
-                 relhash (masks), memchr, anyhow
+                         a host: an SQL engine
+   its columns and scalars   its decimals' bytes   its error codes
+   its records' states       its floats, its calendar
+                                   |
+                                   |  i32, i64, decimals, &[u8],
+                                   |  masks of rows
+                                   |
+                              relkernels
+        ColumnReader, int, set, count, cast, decimal, text, simd
+                                   |
+                      relhash (masks), memchr, anyhow
 ```
-
-`tessera-core` and `tessera-kernels` export the crate's items again, so
-that Tessera's code names them by one path; `tessera-core` is left out
-of the picture. The Parquet reader takes one item of the crate, the
-pattern of LIKE, so that a file's scan and `TessFilter` match a string
-by one rule.
 
 It is one crate, not one for integers, one for decimals and one for
 strings: they share the columns and the loops, and `memchr` is all that
@@ -72,32 +60,31 @@ The line between the crate and an engine: arithmetic over values is
 here, and how an engine stores a value, keeps it in a record or reports
 its error is not. Where that line needs a choice:
 
-- **`smallint` is here**, though it computes int2 in lanes of int4 as
-  PostgreSQL's functions need it: elsewhere it would need the private
-  generic kernels of `int/` made public.
-- **Floats and the calendar are not**: their errors and their calendar
-  are PostgreSQL's. They use the crate's loop `source::map_rows`, which
-  is public for such functions of one row. Its results are `Copy`: after
-  a failed row nothing tells which results of its word were written, so
-  a result that owns memory would leak.
-- **The bytes of `numeric` are not.** `decimal` computes with an `i64`
-  and a scale; `tessera-kernels` reads and writes PostgreSQL's bytes of
-  it, and knows the headers of PostgreSQL's values. They are functions
-  of its module `numeric`, as a type of another crate takes no new
-  methods. Its reader makes a
-  decimal through `Decimal::trusted`, for a value and a scale it has
-  checked: safe code, which checks them in a build with debug
-  assertions and says that a wrong value makes wrong answers. Refused:
-  `Decimal::new` there, which checks twice and made nine functions of
-  Tessera longer.
+- **`smallint` is here**, though its error for a result past 16 bits is
+  PostgreSQL's rule, where another engine may widen the result:
+  elsewhere it would need the private generic kernels of `int/` made
+  public.
+- **Floats and the calendar are not**: their errors and their rules
+  differ from engine to engine. A host runs its own functions through
+  the crate's loop `source::map_rows`, which is public for such
+  functions of one row. Its results are `Copy`: after a failed row
+  nothing tells which results of its word were written, so a result that
+  owns memory would leak.
+- **The bytes of a stored decimal are not.** `decimal` computes with an
+  `i64` and a scale; a host reads and writes its own bytes of a decimal.
+  Its reader may make a decimal through `Decimal::trusted`, for a value
+  and a scale it has checked: safe code, which checks them in a build
+  with debug assertions and says that a wrong value makes wrong answers.
+  Refused: `Decimal::new` alone, which checks twice and made nine
+  functions of a host longer.
 - **The states a record keeps are not**: the words in which a record of
-  Tessera's hash table holds a sum or an extreme. `Sum`, the running sum
+  a host's hash table holds a sum or an extreme. `Sum`, the running sum
   of a column, is here. The loop over words that both need, eight lines,
-  is private and copied. Written out in `merge_partials`, the one
-  function of the states that uses it, it compiled an instruction
-  longer.
-- **Error codes are not.** The crate's errors are types with a text;
-  Tessera gives each its SQLSTATE.
+  is private, and a host copies it for the one function it needs it in,
+  that merges such states: written out there, without the loop, it
+  compiled an instruction longer.
+- **Error codes are not.** The crate's errors are types with a text; a
+  host gives each its code.
 - **A result that follows PostgreSQL where engines differ is here**,
   such as the last of equal decimals as an extreme. Its text says so, so
   that another engine sees it before it calls.
@@ -122,14 +109,15 @@ the crate does not promise to notice a source that is too short.
 ## What a call leaves in its outputs
 
 - **The slot of a NULL row holds no value to read.** The kernels of
-  whole words leave some of them unwritten, so a buffer that a kernel
-  reads next is zeroed when it is allocated, as Tessera's are. Refused:
-  a zero written by the kernel. On an Apple M5 Pro, over 1024 rows, a
-  word of zeros ahead of the lanes done one by one, for int8's `*`, `/`
-  and `%` and int4's `/` and `%`, cost nothing without NULLs, but took a
-  column of NULLs alone from 0.25 to 0.5 cycles a row, and one half of
-  NULLs with a tenth of its rows selected from 0.4 to 0.6. Writing the
-  NULL rows alone cost such a column of NULLs six times its cycles.
+  whole words leave some of them unwritten, so a host that hands such a
+  buffer to the next kernel as whole blocks must have initialized it, as
+  by zeroing it once when it is allocated. Refused: a zero written by
+  the kernel. On an Apple M5 Pro, over 1024 rows, a word of zeros ahead
+  of the lanes done one by one, for `*`, `/` and `%` of `i64` and `/`
+  and `%` of `i32`, cost nothing without NULLs, but took a column of
+  NULLs alone from 0.25 to 0.5 cycles a row, and one half of NULLs with
+  a tenth of its rows selected from 0.4 to 0.6. Writing the NULL rows
+  alone cost such a column of NULLs six times its cycles.
 - **The hashes a call takes are initialized**, as a Rust slice of them
   asks: to any contents for the first key, and to the hashes of the keys
   before it for a further one.
@@ -152,15 +140,6 @@ the crate does not promise to notice a source that is too short.
   are measured on two machines and move with each new measurement. They
   stay inside the crate, hidden where a trait must carry them, so that
   a new measurement is never a break of the API.
-
-## Where the crate comes from
-
-The crate was made in Tessera, batch execution for PostgreSQL
-(https://github.com/musivum/tessera), by its commit `62879347`, from
-the kernels of Tessera's crate `tessera-kernels` that any engine can
-use. This repository keeps the crate's history from that commit on,
-with the hashes of Tessera's commits that its messages cite; what came
-before stays in Tessera's history.
 
 ## Files
 
@@ -198,11 +177,9 @@ before stays in Tessera's history.
   `crates/relkernels/src/int32/divisor/proofs.rs`,
   `crates/relkernels/src/int64/divisor/proofs.rs`,
   `crates/relkernels/src/text/proofs.rs`: the proofs by Kani, a model
-  checker, as
-  [docs/kernels.md](https://github.com/musivum/tessera/blob/main/docs/kernels.md)
-  tells.
+  checker.
 - CI's job "relkernels alone": the crate's tests as the only package,
   its documentation, its packing, its dependencies and its public API.
-- Tessera's `tessera-bench --disasm`, over every program and with
-  `--module kernels`: the machine code of Tessera's loops through the
-  crate, which the contract's rule "No cost to Tessera" reads.
+- The review of a host's machine code through the crate, which the
+  contract's rule "No cost to a host" asks for, by the procedure of
+  `CONTRIBUTING.md`.

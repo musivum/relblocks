@@ -1,29 +1,25 @@
 # relspill: how it is built
 
 When a hash join's table, a grouping's groups or a sort's rows outgrow
-the memory of a query, some of them go to temporary files and come
-back later: they spill. The crate `relspill` holds what a spill
-decides and what it writes: when it starts, which partition goes to
-disk, how a level is planned, the bytes of the files, and the checks of
-those bytes when they come back. It is written in Rust, reads and
-writes no file, takes all its memory from its caller, and depends on
-nothing of Tessera but its hash table, `relhash`. Tessera's C nodes
-call it through `tessera/spill.h` and `tessera/runtime_spill.h`.
+the memory of a query, some of them go to temporary files and come back
+later: they spill. The crate `relspill` holds what a spill decides and
+what it writes: when it starts, which partition goes to disk, how a
+level is planned, the bytes of the files, and the checks of those bytes
+when they come back. It is written in Rust, reads and writes no file,
+takes all its memory from its caller, and depends on no database, only
+on the hash table `relhash`. It knows no type of a value either: what it
+stores is words of 8 bytes and bytes the words stand for.
 
-This page explains what a spill is and the problem the crate solves,
-the goals it keeps and what each costs, and the whole in one picture.
-Then it explains each part: the crate and its host, the file of a set,
+This page explains what a spill is and the problem the crate solves, the
+goals it keeps and what each costs, and the whole in one picture. Then
+it explains each part: the crate and its host, the file of a set,
 packing, the words of a spill and its rules, the plan of a level, the
 machines and how a host puts them together, and the errors. Last, it
-explains what shows that bytes which are not the crate's give an error
-and never a crash. The exact bytes, limits and rules are written once,
-in the documentation of the crate's items, which the crate's spec,
-[spec.md](spec.md) next to this page, links to; where this page leans
-on a rule, it names the item that states it. How Tessera's nodes use
-the crate is explained in the designs of
-[hash-table](https://github.com/musivum/tessera/blob/main/openspec/specs/hash-table/design.md)
-and
-[spill-format](https://github.com/musivum/tessera/blob/main/openspec/specs/spill-format/design.md).
+explains what shows that a read of any bytes ends, and never crashes.
+The exact bytes, limits and rules are written once, in the documentation
+of the crate's items, which the crate's spec, [spec.md](spec.md) next to
+this page, links to; where this page leans on a rule, it names the item
+that states it.
 
 ## Background: partitions, levels, runs
 
@@ -94,41 +90,42 @@ wrote, and code that trusts them crashes or reads past its memory when
 they are damaged.
 
 So the decisions of a spill, and its files, belong in one place that
-every operator uses, that a test can reach without a database, and
-whose reads of a file can be shown to be safe whatever the file holds.
-That place must not call the database: a call of PostgreSQL may raise
-an ERROR, which jumps over every frame in between, and Rust's frames
-may not be jumped over. And it must cost nothing on the path of a row.
+every operator uses, that a test can reach without a database, and whose
+reads of a file can be shown to be safe whatever the file holds. That
+place must not call the database: a call of a database written in C may
+raise an error that jumps over every frame in between, as PostgreSQL's
+do, and Rust's frames may not be jumped over. And it must cost nothing
+on the path of a row.
 
 ## Goals and what they cost
 
-- **A spill without Tessera.** A database engine other than Tessera can
-  spill with `relspill` and `relhash`. Its host gives the memory and
-  does the file input and output. The cost: every action the crate
-  needs goes back to the host as a step to do and comes back as an
-  event, which the host serves in a loop.
+- **A spill for any engine.** Any database engine can spill with
+  `relspill` and `relhash`. The operator that spills, the **host**,
+  gives the memory and does the file input and output. The cost: every
+  action the crate needs goes back to the host as a step to do and comes
+  back as an event, which the host serves in a loop.
 - **No input or output, no allocation.** The crate opens, reads and
-  writes no file and allocates no memory: a call that needs a larger
-  region says how large and changes nothing. The cost: the host keeps
-  every region, the write buffer, the block lists, a reader's page and
-  block, and the words of a spill and of every machine, and grows them
-  when a step asks.
+  writes no file and allocates no memory: a call that cannot start
+  without a larger region says how large and changes nothing. The cost:
+  the host keeps every region, the write buffer, the block lists, a
+  reader's page and block, and the words of a spill and of every
+  machine, and grows them when a step asks.
 - **Every rule written once.** When a spill starts, which partition
   goes, how a level is planned, where a piece ends, which partitions a
-  participant takes: each is the crate's, and no node keeps a copy. The
-  cost: a node's decisions become a machine's steps, and the state that
-  was the node's becomes the machine's words.
+  participant takes: each is the crate's, and no operator keeps a copy.
+  The cost: an operator's decisions become a machine's steps, and the
+  state that was the operator's becomes the machine's words.
 - **Any bytes, a bounded read.** Whatever bytes a file holds, a read
   gives the data or an error, ends, and asks for no byte past its file
   or the bounds its caller gave. The cost: every read checks the bytes
   it takes, behind one layer, and every block names its length in its
   header.
-- **No cost to Tessera.** A loop over rows compiles no longer through
-  the crate than it would in C. The cost: a machine steps once for a
-  chunk, a block or a partition, never for a row, and the crate's loops
-  over rows, packing a chunk, appending rows to a chunk of columns,
-  reading a window of them, are kept as tight as hand-written ones and
-  checked by their machine code.
+- **No cost to a host.** A loop over rows compiles no longer through the
+  crate than it would in the host's own code. The cost: a machine steps
+  once for a chunk, a block or a partition, never for a row, and the
+  crate's loops over rows, packing a chunk, appending rows to a chunk of
+  columns, reading a window of them, are kept as tight as hand-written
+  ones and checked by their machine code.
 
 The crate builds for targets whose pointers are 64 bits wide, as
 `relhash` does. Its library is `no_std`: its feature `alloc`, on by
@@ -137,7 +134,7 @@ default, gives one helper over chunks each in a `Vec`.
 ## The whole in one picture
 
 ```
-   host (Tessera's C nodes, or another engine)
+   host (an operator of a database engine)
    ------------------------------------------------------------------
    memory      files        barriers      rows, keys, values
      |           |              |                  |
@@ -161,17 +158,18 @@ default, gives one helper over chunks each in a `Vec`.
            relhash: chunks, records, partitions of a table
 ```
 
-A node holds the words of its machine and steps it with what it saw;
-each step answers what to do next. When the answer is to write a
-partition's chunk, the node gives the chunk to its set's writer, which
-packs it and answers with the ranges of bytes to write and where; the
-node writes them with its own file calls and reports them written.
-When the answer is to read a partition back, the node opens a reader,
-which answers with the bytes to read, checks each part before it asks
-for the next, and gives the blocks back. The words of a spill count
-the bytes and records of each partition, in one process or in memory
-several processes share, and the rules over them name the partition
-that goes to disk and say whether one read back splits.
+The host's operator that spills, a **node** of its plan, holds the words
+of its machine and steps it with what it saw; each step answers what to
+do next. When the answer is to write a partition's chunk, the node gives
+the chunk to its set's writer, which packs it and answers with the
+ranges of bytes to write and where; the node writes them with its own
+file calls and reports them written. When the answer is to read a
+partition back, the node opens a reader, which answers with the bytes to
+read, checks each part before it asks for the next, and gives the blocks
+back. The words of a spill count the bytes and records of each
+partition, in one process or in memory several processes share, and the
+rules over them name the partition that goes to disk and say whether one
+read back splits.
 
 ## The words used below
 
@@ -211,29 +209,28 @@ the crate what happened: a protocol is a value that takes bytes and
 events, and gives back bytes and requests.
 
 ```
-   node (C)                         relspill
+   node (the host)                  relspill
    --------                         --------
    partition 3's chunk     ------>  join machine: step(Full)
    is full                 <------  Flush: write what it holds
    chunk of partition 3    ------>  set writer: write
                            <------  ranges: buffer bytes 0..8192
                                     to the file at 81920
-   FileWrite at 81920
+   its write at 81920
    written                 ------>  set writer: written
 ```
 
-The line between the crate and its host: a rule that a database engine
-without PostgreSQL would need in order to spill with `relhash` goes into
-the crate; a rule of SQL, of PostgreSQL's types or of its executor stays
-in the host.
+The line between the crate and its host: a rule that any database engine
+would need in order to spill with `relhash` goes into the crate; a rule
+of SQL, of an engine's types or of its executor stays in the host.
 
-Every call of PostgreSQL so stays in C, and no ERROR jumps over a frame
-of the crate. The crate can also be tested whole: in a test a file is a
-vector, a fuzzer feeds it any bytes, a model runs it in memory, and a
-prover reasons about it without a file system.
+Every call of the database so stays with the host, and no error of it
+jumps over a frame of the crate. The crate can also be tested whole: in
+a test a file is a vector, a fuzzer feeds it any bytes, a model runs it
+in memory, and a prover reasons about it without a file system.
 
 - **Refused: callbacks for input and output.** Simpler for the crate,
-  but an ERROR inside a callback would jump over the crate's frames,
+  but an error raised in a callback could jump over the crate's frames,
   and every callback would need a guard of its own.
 - **Refused: the files in the host.** The trailer and the lists would
   be a format that only the host writes and checks, outside every
@@ -247,28 +244,25 @@ that appends rows to a chunk of columns may make progress first: it
 appends the rows that fit, says which, and returns what the next row
 needs, so that its caller can write the chunk out and go on.
 
-So the memory of a spill is allocated where the host counts memory,
-and a machine asks its host for the measure it decides by. The host
-counts each region by its capacity, and only once. Some of a spill's
-memory grows with its input: the block lists, the marks of the outer
-rows that matched in a join read in pieces, and the block a join reads
-ahead past a piece. A fixed reserve cannot hold memory that grows, so
-what may pass the limit, and by how much, is a rule of its own, which
-the spec of `table-memory` holds.
+So the memory of a spill is allocated where the host counts memory, and
+a machine asks its host for the measure it decides by. The host counts
+each region by its capacity, and only once. Some of a spill's memory
+grows with its input: the block lists, the marks of the outer rows that
+matched in a join read in pieces, and the block a join reads ahead past
+a piece. A fixed reserve cannot hold memory that grows, so what may pass
+the limit, and by how much, is a rule that the host makes.
 
 An action is outstanding from the step that returns it until the host
 reports it done; while a write is outstanding, the crate takes no call
 that would change the bytes it names, and the host replaces a region
-only when no action holds it. An action can fail: a write cut
-short, a read of fewer bytes, an error of the file manager, a limit of
-temporary files, a cancel. The crate does not retry. The host reports a
-write that failed to its set, which then takes only a reset; a machine
-takes no such report, and its host ends the spill. In a shared build, a
-participant whose action failed never arrives at a barrier as done,
-and its claims in the shared words are not taken back: its host ends
-the whole parallel query, as PostgreSQL ends the others when one
-process raises an ERROR. A host that is not PostgreSQL must do the
-same.
+only when no action holds it. An action can fail: a write cut short, a
+read of fewer bytes, an error of the file manager, a limit of temporary
+files, a cancel. The crate does not retry. The host reports a write that
+failed to its set, which then takes only a reset; a machine takes no
+such report, and its host ends the spill. In a shared build, a
+participant whose action failed never arrives at a barrier as done, and
+its claims in the shared words are not taken back: its host must end the
+whole parallel query, all its participants, when one of them fails.
 
 The host keeps three ways of ending a set apart. Releasing a set closes
 its file and keeps it for the others. Freeing a set deletes its file.
@@ -397,10 +391,10 @@ Two rules decide by them. The rule that sends a partition to disk,
 passes a share of its limit; near the end of a build it also sends the
 partitions still in memory when they hold too few rows to be worth
 probing, since each would cost every outer batch a probe. The rule of a
-split, `splits`, says whether a partition read back splits into a
-level below, by the room its bytes leave and the share of the level's
-rows it holds. Each node gives the rules weights, which its settings
-set: the rules are one, their values the node's.
+split, `splits`, says whether a partition read back splits into a level
+below, by the room its bytes leave and the share of the level's rows it
+holds. Each node gives the rules weights of its own: the rules are one,
+their values the node's.
 
 - **Refused: a rule of each node.** A join, a grouping and a shared
   build would each keep a loop that sends partitions to disk, with only
@@ -561,20 +555,20 @@ index.
 ## Errors of two kinds
 
 An error of the crate is one of two kinds: a **wrong call**, such as an
-event a machine does not expect in its state, a partition past a
-level's count, or words that are no machine's; or **damaged bytes**,
-read back from a file. The error names the rule it broke, and two
-numbers, in one word of 64 bits, as `relhash`'s errors do; a test sees
-which rule refused, so it can show that each check is needed. Tessera
-reports the first kind as SQLSTATE `XX000` and the second as `XX001`.
+event a machine does not expect in its state, a partition past a level's
+count, or words that are no machine's; or **damaged bytes**, read back
+from a file. The error names the rule it broke, and two numbers, in one
+word of 64 bits, as `relhash`'s errors do; a test sees which rule
+refused, so it can show that each check is needed. A host reports the
+first kind as a fault of its own and the second as damaged data.
 
-A limit of the host, such as a row longer than PostgreSQL allows, is
-neither kind: it stays the host's error. A call that needs more memory,
-and an action the host could not do, are outcomes of the protocol, not
-errors of the crate. A source of chunks or of the values of rows that
-the host gives, and that cannot give one, is a wrong call naming the
-chunk, or the column and the row; why it could not is the host's, which
-keeps its reason and reports it in place of the crate's error.
+A limit of the host, such as a row longer than it allows, is neither
+kind: it stays the host's error. A call that needs more memory, and an
+action the host could not do, are outcomes of the protocol, not errors
+of the crate. A source of chunks or of the values of rows that the host
+gives, and that cannot give one, is a wrong call naming the chunk, or
+the column and the row; why it could not is the host's, which keeps its
+reason and reports it in place of the crate's error.
 
 ## The promise over any bytes
 
@@ -620,9 +614,8 @@ cannot:
    with the reason none can, most because it changes nothing a caller
    can see.
 6. **Miri,** which runs tests and stops at undefined behavior: over the
-   crate's test of its records and over the tests of the C entry points
-   of the spill, and over most of the crate's tests on a big-endian
-   target, where packing narrows values by their other end.
+   crate's test of its records, and over most of the crate's tests on a
+   big-endian target, where packing narrows values by their other end.
 
 ## Where the crate trusts its bytes
 
@@ -669,55 +662,50 @@ level: `a_level_plans_partitions_of_its_shape`,
 doubles the partitions weighs the bytes a level expects, a float, by
 their count; the solver Kani gives its formulas to, which reasons over
 bits, takes that product for a count of any power of two in more than
-five minutes, and for counts it knows in
-seconds. So the rule is proved whole for the shapes that start from one
-partition, which try every count, and from four, as the joins and
-groupings of the nodes do:
+five minutes, and for counts it knows in seconds. So the rule is proved
+whole for the shapes that start from one partition, which try every
+count, and from four, a count that a host may start its joins and
+groupings with:
 `a_level_from_one_partition_plans_the_first_that_does_not_double` and
-`a_level_from_four_partitions_plans_the_first_that_does_not_double`.
-The rule that sends a partition to disk, over the words of four
-partitions that hold any values and any memory, is the one its
-documentation gives, computed in the proof beside it:
-`a_grouping_sends_what_the_rule_says` and
-`a_join_sends_what_the_rule_says`, with the weights the nodes' settings
-give by default, the join's with no share of the rows in memory too, as
-a shared join's takes them. The solver takes the rule with weights of
-any value in half an hour, past what a proof may take in CI, so the
-weights are the nodes'.
+`a_level_from_four_partitions_plans_the_first_that_does_not_double`. The
+rule that sends a partition to disk, over the words of four partitions
+that hold any values and any memory, is the one its documentation gives,
+computed in the proof beside it: `a_grouping_sends_what_the_rule_says`
+and `a_join_sends_what_the_rule_says`, with one set of weights for each,
+the join's with no share of the rows in memory too, as a shared join's
+takes them. The solver takes the rule with weights of any value in half
+an hour, past what a proof may take in CI, so the weights are numbers
+written in the proofs.
 
 The rows of the damage matrix under a point are damages of
 `crates/relspill/src/set/tests/damage.rs`. Its test
 `every_damage_against_every_read` writes a set of four partitions:
 blocks of values of four lengths; chunks of columns, one with its
-values, one without, one whose every lane packs to a constant and one
-of lanes of 2 and 4 bytes; chunks of records that pack, by lanes of
-every width, and one stored as it is; and a partition of no block. It
-damages the file in one place, at and around the limits of a field,
-and runs every read of the crate over it twice: each partition opened
-and read to its end; its chunks of columns checked as a pair, checked
-with their values by a host that knows where a value ends, and read by
-windows, each of which must give the chunk's lanes; then a seek to
-each of its blocks, which must give the block the read gave there.
-After a read that fails, the body is asked for again and three blocks
-more. A read must end, with its data or the error of the damage's
-rule, and ask for no byte past the file or past the region it names;
-a damage that is more than data must be seen by some read; and the
-whole matrix has a deadline, so that a call that does not end fails
-it. Every rule of damaged bytes that the sources of the reads name is
-some row's, but six that no damage of a written file reaches through
-the reader: the test lists each with the check that refuses the same
-bytes first, and fails on an error of damaged bytes in a form its scan
-of the sources cannot read. Checks that an earlier check on the
-reader's path covers, such as the counts of a packed body that the
-reader compares with its header first, are reached alone by the tests
-of each call, the proofs and the fuzz targets. Two checks guard a file
-that changes between the calls of a read, which the matrix's never
-does: an entry's end against the lists in `Reader::check_entry`, and a
-block's entry against the largest in `Reader::next`. A node reads its
-files through the same calls, by the C entry points that map to them,
-and Tessera's `test/sql/spill_damage.sql` damages the blocks a join, a
-sort and
-a grouping read back, through injection points of PostgreSQL.
+values, one without, one whose every lane packs to a constant and one of
+lanes of 2 and 4 bytes; chunks of records that pack, by lanes of every
+width, and one stored as it is; and a partition of no block. It damages
+the file in one place, at and around the limits of a field, and runs
+every read of the crate over it twice: each partition opened and read to
+its end; its chunks of columns checked as a pair, checked with their
+values by a host that knows where a value ends, and read by windows,
+each of which must give the chunk's lanes; then a seek to each of its
+blocks, which must give the block the read gave there. After a read that
+fails, the body is asked for again and three blocks more. A read must
+end, with its data or the error of the damage's rule, and ask for no
+byte past the file or past the region it names; a damage that is more
+than data must be seen by some read; and the whole matrix has a
+deadline, so that a call that does not end fails it. Every rule of
+damaged bytes that the sources of the reads name is some row's, but six
+that no damage of a written file reaches through the reader: the test
+lists each with the check that refuses the same bytes first, and fails
+on an error of damaged bytes in a form its scan of the sources cannot
+read. Checks that an earlier check on the reader's path covers, such as
+the counts of a packed body that the reader compares with its header
+first, are reached alone by the tests of each call, the proofs and the
+fuzz targets. Two checks guard a file that changes between the calls of
+a read, which the matrix's never does: an entry's end against the lists
+in `Reader::check_entry`, and a block's entry against the largest in
+`Reader::next`. A node reads its files through the same calls.
 
 The fuzz targets of `crates/relspill/fuzz` give the reads and the
 machines what no list can: `bytes` reads any bytes as a set's file, of
@@ -912,48 +900,33 @@ what it did not make is counted by reading the code it would reach.
 
 - **A merge join over sorted runs.** No module of the crate. A model
   host sorts a merge join's two inputs through a machine of the runs
-  each, both spilling, holds each sorted output whole, and joins them
-  by merging: the machine takes its second user unchanged, with no
-  format and no other machine, as the forecast says. The probe makes
-  no node, and reads no output as a stream. PostgreSQL's merge join
-  already reads the output of Tessera's sort, with a Material above it
-  for mark and restore. A merge join of Tessera's own that steps the
-  runs itself meets the host of the runs where the sort node keeps it:
-  28 of the 31 functions of the sort's external part depend on the
-  sort's state. The forecast named the node that steps the machine;
-  read as a merge join's own node, that node cannot take the host of
-  the runs as it is, which is past the forecast.
+  each, both spilling, holds each sorted output whole, and joins them by
+  merging: the machine takes its second user unchanged, with no format
+  and no other machine, as the forecast says. The probe makes no node,
+  and reads no output as a stream.
 - **A host with another manager of temporary files.** No module of the
-  crate, as the forecast says. The probe gives the host's set of files
-  a name of its own and keeps PostgreSQL's manager under it: it shows
-  where the set's type reaches, not another manager's calls. The set,
-  PostgreSQL's `SharedFileSet`, is a type of the interface of the
-  spill's host, `runtime_spill.h`, in its config and three calls, and
-  the join's node keeps one by value in its shared memory and lays it
-  out there in four calls. Past the forecast, which named the host's
-  file calls alone.
-- **A new kind of block**, a chunk of the states of aggregates stored
-  as it is. In the crate: the kind, its code and its bound; the
-  header's proof of the lengths of each kind; and one row of the damage
-  matrix. The writer, the reader and the packing take it unchanged.
-  One interface past the forecast: the C API's codes of kinds, in two
-  maps of codes and the header's enum. The enum of kinds was not marked
-  as one that grows, so a caller outside the crate that matched on kinds
-  changed with it; it is marked now, and such a caller keeps an arm for
-  kinds to come. The machine that writes states and the host's
-  code are not made; the nodes name a kind of block in 19 places of 3
-  files, and the runtime in 3.
+  crate, as the forecast says. The probe gave a host's set of files a
+  type of its own and kept the manager under it, so it shows where that
+  type reaches in the host, not that another manager's calls fit.
+- **A new kind of block**, a chunk of the states of aggregates stored as
+  it is. In the crate: the kind, its code and its bound; the header's
+  proof of the lengths of each kind; and one row of the damage matrix.
+  The writer, the reader and the packing take it unchanged. One
+  interface past the forecast, the codes by which a host may name the
+  kinds in its own code, which gain one. The crate's enum of kinds was
+  not marked as one that grows, so a caller outside the crate that
+  matched on kinds changed with it; it is marked now, and such a caller
+  keeps an arm for kinds to come. The machine that writes states is not
+  made.
 - **A change of the record of relhash**, its size and its NULL bits
   swapped. In the crate, the packing alone: the check of the format it
-  knows, which stops the build as it should, and two of its tests,
-  which pin the lane of the length. Its proofs and the damage matrix,
-  which the forecast named, the machines and the spill's host take the
-  layout unchanged. Beside the spill, the table's own interface changes
-  with its record, as it does for any change of it: the C mirror of the
-  record's layout and version in the table's header, which the kernels'
-  module checks against relhash when it loads, two tests of the C API
-  of the table, and relhash's tests of its format, which the probe
-  leaves failing.
+  knows, which stops the build as it should, and two of its tests, which
+  pin the lane of the length. Its proofs and the damage matrix, which
+  the forecast named, and the machines take the layout unchanged. Beside
+  the spill, the table's own interface changes with its record, as it
+  does for any change of it: relhash's tests of its format, which the
+  probe leaves failing, and every mirror of the record's layout that a
+  host keeps in its own code.
 - **A grouping by several processes that spills.** No module of the
   crate. A model participant steps the build's machine with the
   answers a grouping would give: nothing for the outer side, of which
@@ -986,14 +959,6 @@ what it did not make is counted by reading the code it would reach.
 - **Spilling the states of sums instead of rows**, and **a spill for a
   merge join**: neither is made; each would be a machine of its own.
 - **32-bit targets**, as for `relhash`.
-
-## Where the crate comes from
-
-The crate was made in Tessera, batch execution for PostgreSQL
-(https://github.com/musivum/tessera), by its commit `86b49635`, as
-`crates/tessera-spill`, and renamed `relspill` by `ad8a9e26`. This
-repository keeps the crate's history from its first commit, under its
-new path, with the hashes of Tessera's commits that its messages cite.
 
 ## Files
 
@@ -1050,11 +1015,6 @@ new path, with the hashes of Tessera's commits that its messages cite.
   where each piece ends, the end of a build, a partial grouping, and a
   step out of turn, which changes nothing.
 - `crates/relspill/src/set/tests/damage.rs`: the damage matrix.
-- In Tessera's repository, `crates/tessera-capi/benches/spill.rs`: a
-  program of `tessera-bench`
-  that counts the instructions and cycles of packing and unpacking
-  records and columns, of appending rows by partition and of a header,
-  the measure of the kernels' cost beside their machine code.
 - `crates/relspill/tests/records.rs`, `crates/relspill/tests/alloc.rs`:
   the crate from outside, its records packed and read back, and no call
   that allocates.
