@@ -16,8 +16,36 @@ and finds it again for every row of the group.
 - **Any bytes.** Bytes that are not a table give an error, never a
   crash or a call that does not end.
 
-relhash is the hash table of [Tessera], batch execution for PostgreSQL,
-and depends on nothing of it.
+It is a part for an executor that runs a query over batches of rows. It
+depends on no database, and knows no type of one.
+
+## Words, not types
+
+What goes into the table and comes out of it is words of bytes, and only
+the caller knows what they mean:
+
+- A **key** is a word of 8 bytes, an `i64`, and a record has 1 to 16 of
+  them. Two keys are equal when their bits are. A caller widens an
+  `i8`, `i16` or `i32`, and a date, a timestamp or a boolean it keeps
+  as one. It gives equal floats the same bits, since 0.0 and -0.0 have
+  different ones, and so may two NaNs. For a value longer than a word,
+  such as a string, it gives a number that stands for it.
+- **NULL** is a bit beside the word of a key, and that word must then be
+  0: the table compares the bits and the words, so NULLs over different
+  words would be different keys. Two NULLs are equal keys.
+- A **hash** is a `u32`, which the caller computes from the keys, the
+  same for equal keys. The filters of counts (`counts`), which stand
+  apart from a table, take hashes of 64 bits, a `u64`.
+- A **payload** is any bytes, as many in every record of a table, and
+  they mean nothing to the table. A batch can fill it from columns of
+  `u64`, a word a value, with a `bool` a value for NULL, at most 2048 of
+  them, and `Table::gather` reads such columns back.
+- A **record**, its keys and its payload together, fits a chunk, a block
+  of memory of at most 1 MiB.
+- A **reference** to a record is a `u32`, and the rows of a batch are
+  chosen by masks of `u64`, a bit a row.
+
+Words lie in memory in the byte order of the machine.
 
 ## An example
 
@@ -114,8 +142,7 @@ Build a program that uses relhash with link-time optimization, with
 `lto = true` in its release profile. Without it the compiler inlines a
 small function of relhash into the program's loops only when the
 function is generic or marked `#[inline]`. relhash keeps its hot calls
-so, and is fast without LTO, as Tessera builds it; with LTO the rest
-can be inlined too.
+so, and is fast without LTO; with LTO the rest can be inlined too.
 
 ## Keys from outside
 
@@ -131,5 +158,4 @@ nobody outside knows which keys collide.
 The [design] says how the table is built and why, for those who change
 it; a caller does not need it.
 
-[Tessera]: https://github.com/musivum/tessera
 [design]: https://github.com/musivum/relblocks/blob/main/openspec/specs/relhash/design.md

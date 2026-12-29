@@ -29,8 +29,33 @@ level below.
   an error, never a crash, a call that does not end, or a read past its
   bounds.
 
-relspill is the spill of [Tessera], batch execution for PostgreSQL, and
-depends on nothing of it but its hash table, [relhash].
+It is a part for an executor that runs a query over batches of rows. It
+depends on no database, and knows no type of one; its tables are those
+of [relhash].
+
+## Words, not types
+
+What the crate writes and reads back is words of bytes, and only the
+caller knows what they mean. A block of a file holds one of three kinds
+of chunk:
+
+- **Records** of a relhash table: a hash of 32 bits, keys of 8 bytes and
+  a payload of any bytes. When that makes a chunk shorter, it is packed:
+  the same 4 bytes of every record go together, in as few bytes as their
+  values need.
+- **Rows by column**: a word of 8 bytes, a `u64`, and a bit for NULL for
+  each value, up to 4096 words a row and 131071 rows a chunk. The caller
+  says of each column how it is kept. By value, the word is the value,
+  of 8 bytes or fewer: an integer, a float, a date, a boolean. By
+  reference, for values of any length, such as strings, the word is the
+  place of the value's bytes.
+- **Values**: the bytes of the columns by reference, less than 4 GiB a
+  chunk. The crate copies them as they are. When it checks a chunk it
+  read back, it asks the caller whether a value ends inside the chunk,
+  since only the value's type tells.
+
+Words lie in memory and in the file in the byte order of the machine, so
+a file is read back on the machine that wrote it.
 
 ## An example
 
@@ -263,6 +288,5 @@ other target fails to build with an error that says so. Its feature
 The [design] says how the spill is built and why, for those who change
 it; a caller does not need it.
 
-[Tessera]: https://github.com/musivum/tessera
 [relhash]: https://github.com/musivum/relblocks/tree/main/crates/relhash
 [design]: https://github.com/musivum/relblocks/blob/main/openspec/specs/relspill/design.md
