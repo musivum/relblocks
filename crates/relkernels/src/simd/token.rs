@@ -103,15 +103,15 @@ pub type Simd = Neon;
 mod tests {
     use super::{Simd, Token};
 
-    /// CI sets `TESSERA_REQUIRE_SIMD=1` on runners that have the vector set
+    /// CI sets `RELKERNELS_REQUIRE_SIMD=1` on runners that have the vector set
     /// of their target, so that the tests of the vector code cannot pass
     /// on the row path unseen.
     #[test]
     fn the_vector_set_runs_where_it_is_required() {
-        if std::env::var_os("TESSERA_REQUIRE_SIMD").is_some_and(|value| value == "1") {
+        if std::env::var_os("RELKERNELS_REQUIRE_SIMD").is_some_and(|value| value == "1") {
             assert!(
                 Simd::get().is_some(),
-                "TESSERA_REQUIRE_SIMD=1, but this processor runs no vector set"
+                "RELKERNELS_REQUIRE_SIMD=1, but this processor runs no vector set"
             );
         }
     }

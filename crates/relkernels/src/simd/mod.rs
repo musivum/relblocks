@@ -34,7 +34,7 @@
 //! this code was shaped by its disassembly.
 //!
 //! The tests of this module take the set of the machine. CI sets
-//! `TESSERA_REQUIRE_SIMD=1` on runners that have their target's set, and
+//! `RELKERNELS_REQUIRE_SIMD=1` on runners that have their target's set, and
 //! a test then fails where no set runs, so that the vector code cannot
 //! pass on the row paths unseen. The tests of the crate compare a reader
 //! that exposes its storage with one that does not: the vector paths

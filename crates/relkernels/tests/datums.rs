@@ -16,7 +16,7 @@
 //! the wrong lanes or a NULL row's value fails. The whole words are
 //! taken only where the target has a vector set: without one both sides
 //! read the rows, and these tests check little. CI requires the set
-//! (`TESSERA_REQUIRE_SIMD`).
+//! (`RELKERNELS_REQUIRE_SIMD`).
 
 use std::marker::PhantomData;
 use std::mem::MaybeUninit;
