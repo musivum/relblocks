@@ -16,7 +16,7 @@
       `openspec/specs/relhash/public-api.txt`; the review that
       `relhash`'s contract asks of a host's machine code, all its runs,
       with its list of every loop longer than the base's
-- [ ] 1.2 `relhash`: the scan's proof against the model of a scan, and
+- [x] 1.2 `relhash`: the scan's proof against the model of a scan, and
       of its most pieces, with a cover for a chunk without records, a
       full output and the end; the scenario "A scan in pieces gives the
       scan's records" names the proof and the test of 1.1. Check: the
