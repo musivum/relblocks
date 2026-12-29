@@ -11,9 +11,10 @@ is left to the work.
 
 ## Rules
 
-### Free of Tessera
-The crate builds without PostgreSQL and without any crate of Tessera
-except `relhash`, so that it can be used, and checked, on its own.
+### Free of any host
+The crate builds without any database and without any crate of a program
+that uses it, and of the crates of this repository it takes `relhash`
+alone, so that it can be used, and checked, on its own.
 - **Checked by:**
   `.github/workflows/ci.yml::cargo test --locked -p relspill`;
   `.github/workflows/ci.yml::cargo publish --dry-run --locked -p relhash
@@ -81,25 +82,23 @@ callers rely on, and what must be proven, stays small.
   `.github/workflows/ci.yml::diff -u
   openspec/specs/relspill/public-api.txt target/relspill-public-api.txt`
 
-### No cost to Tessera
-A hot loop of Tessera compiles no longer through the crate's API than
-before the change, so that the box costs its first user nothing.
-- **Checked by:** agent review — in a checkout of Tessera, run
-  `tessera-bench --base <rev> --candidate <rev> --disasm`, where
-  `<rev>` is one revision of Tessera for both sides, `--base-relblocks`
-  names a checkout of this repository at the change's base and
-  `--candidate-relblocks` one at the change. Run it once without
-  `--bench`, once with `--bench` for each program that a run without
-  it skips, and once each with `--module nodes` and `--module kernels`.
-  List every loop longer than the base's, each with its reason
+### No cost to a host
+A hot loop of a host, a program that uses the crate, compiles no longer
+through the crate's API than before the change, so that a change costs a
+host nothing.
+- **Checked by:** agent review — compare the hot loops of the host that
+  "The machine code of a host" in `CONTRIBUTING.md` names, built over
+  the change's base and over the change, in every benchmark program of
+  it and every module of it that links the crate, by the procedure
+  there. List every loop longer than the base's, each with its reason
 
 ### SQL stays outside
-No rule of SQL, of PostgreSQL's types or of Tessera's executor lives in
+No rule of SQL, of one database's types or of a host's executor lives in
 the crate, so that a change of those rules never touches it.
-- **Checked by:** agent review — list every invariant the change adds
-  to the crate, and for each say whether a rule of SQL, of
-  PostgreSQL's types or of Tessera's executor decides it; each one
-  that such a rule decides breaks this rule
+- **Checked by:** agent review — list every invariant the change adds to
+  the crate, and for each say whether a rule of SQL, of one database's
+  types or of a host's executor decides it; each one that such a rule
+  decides breaks this rule
 
 ## Forecast
 
@@ -111,13 +110,11 @@ forecast. Keeping a group of equal keys on disk to read it again is
 another problem, which this forecast does not cover.
 
 ### A host with another manager of temporary files
-A database whose temporary files are not PostgreSQL's, such as a fork
-with its own manager of work files, writes and reads the ranges the
-crate gives through its own calls. A host that is not PostgreSQL at
-all also writes its own ways to give memory, to wait at a barrier, to
-give out rows and to carry out the actions with its operators. Neither
-touches anything of the crate. Its host's side is the host's own
-forecast.
+A host writes and reads the ranges the crate gives through its own
+calls, and has its own ways to give memory, to wait at a barrier, to
+give out rows and to carry out the actions with its operators. Another
+manager of temporary files, or another host altogether, touches nothing
+of the crate. Its host's side is the host's own forecast.
 
 ### A new kind of block
 A new kind of block, such as the states of aggregates written as they
@@ -127,8 +124,8 @@ machine. Its host's side is the host's own forecast.
 
 ### A change of the record of relhash
 A new layout of a record in `relhash` touches the packing of records,
-its proofs and its rows of the damage matrix; no machine, and nothing
-of the host.
+its proofs and its rows of the damage matrix; no machine. In a host it
+touches the code that mirrors the layout of a record, if it has any.
 
 ### A grouping by several processes that spills
 A grouping whose processes share one table and spill it becomes the
