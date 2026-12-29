@@ -11,7 +11,7 @@
 use crate::RowMaskView;
 use core::ptr::NonNull;
 
-use crate::error::Kind;
+use crate::error::{Kind, Rule};
 
 use super::batch::{check_partitions, partition_of};
 use super::bloom::{place, shift_for, words_within};
@@ -574,7 +574,7 @@ use super::bloom::{
 };
 use super::header::{HEADER_SIZE, MIN_BUCKETS};
 use super::pass::{Pass, Phase, Sizes, check_piece, most_pieces, records_piece};
-use super::writer::{clear_key_piece, regrow_piece};
+use super::writer::{clear_key_piece, regrow_piece, scan_piece};
 use super::{RECORD_SIZE_OFFSET, TableConfig};
 
 /// The chunks of the proofs of the passes.
@@ -627,6 +627,8 @@ struct Stores<const N: usize> {
     lens: [usize; N],
     chunks: [UnsafeCell<Bytes<PASS_STORE>>; N],
     written: Cell<bool>,
+    /// The chunks a call read or wrote, a bit a chunk.
+    touched: Cell<u8>,
 }
 
 impl<const N: usize> Stores<N> {
@@ -642,6 +644,7 @@ impl<const N: usize> Stores<N> {
             lens,
             chunks: [(); N].map(|()| UnsafeCell::new(Bytes(kani::any()))),
             written: Cell::new(false),
+            touched: Cell::new(0),
         }
     }
 
@@ -676,9 +679,11 @@ impl<const N: usize> Stores<N> {
         (fits && ends).then_some(used as usize)
     }
 
-    /// Assert that `size` bytes at `byte` of a chunk lie in it.
+    /// Assert that `size` bytes at `byte` of a chunk lie in it, and note
+    /// the chunk as touched.
     fn chunk(&self, chunk: usize, byte: usize, size: usize) {
         assert!(chunk < self.nchunks, "a chunk past the chunks");
+        self.touched.set(self.touched.get() | 1 << chunk);
         assert!(
             byte.checked_add(size)
                 .is_some_and(|end| end <= self.lens[chunk]),
@@ -1310,6 +1315,175 @@ fn a_pass_ends_within_the_most_pieces() {
     kani::cover!(after > 2);
     kani::cover!(after == 0);
     kani::cover!(phase == Phase::Check as u64);
+}
+
+/// A piece of a scan, from a cursor of any word and into an output of up to
+/// three places that hold anything, over up to two chunks of any bytes and
+/// up to two records each, of one or two keys, against a model of a scan
+/// written apart from the code. The piece gives the references of the
+/// records from the cursor to the end of the cursor's chunk, in order, as
+/// many as the output holds, and moves the cursor past them, or to the next
+/// chunk when room is left; past the last chunk it says that the scan is
+/// over. It reads no byte of another chunk, writes nothing into the table,
+/// and leaves the rest of the output as it was. An output without room, a
+/// cursor that is no record's place, a chunk that fails its check or a
+/// record whose size is not the table's fails it, each by its own rule,
+/// with the cursor as it was and the records before the fault given.
+#[kani::proof]
+#[kani::unwind(4)]
+fn a_piece_of_a_scan_is_the_model() {
+    let stores = Stores::<2>::any();
+    let region = StoreRegion::new(&stores);
+    let layout = pass_layout(&region, kani::any_where(|&nkeys| (1..=2).contains(&nkeys)));
+    let record = layout.record_size;
+    let raw: u64 = kani::any();
+    let (chunk, from) = ((raw >> 32) as usize, raw as u32 as usize);
+    // Room for more records than a chunk holds, too.
+    let room = kani::any_where(|&room: &usize| room <= PASS_CHUNK_RECORDS + 1);
+    let before: [u32; PASS_CHUNK_RECORDS + 1] = kani::any();
+    let mut out = before;
+    let mut cursor = Cursor::from_raw(raw);
+    let piece = scan_piece(&region, &layout, &mut cursor, &mut out[..room]);
+    assert!(!stores.written.get() && !region.written.get());
+    let failed = |rule: Rule| piece.as_ref().is_err_and(|error| error.rule() == rule);
+    // By element: arrays compare by `memcmp`, a loop over their bytes.
+    let unwritten = (0..out.len()).all(|at| out[at] == before[at]);
+
+    let placed = from >= CHUNK_HEADER && (from - CHUNK_HEADER) % record == 0;
+    if room == 0 || !placed || chunk >= stores.nchunks {
+        assert!(if room == 0 {
+            failed(Rule::EmptyWalk)
+        } else if !placed || chunk > stores.nchunks {
+            failed(Rule::Cursor)
+        } else {
+            piece == Ok(None)
+        });
+        assert!(cursor.raw() == raw && unwritten && stores.touched.get() == 0);
+        kani::cover!(
+            piece == Ok(None) && chunk == 2 && from > CHUNK_HEADER,
+            "a later end"
+        );
+        return;
+    }
+    assert!(stores.touched.get() & !(1 << chunk) == 0);
+    let used = stores.used(chunk, record);
+    if used.is_none_or(|used| from > used) {
+        assert!(match used {
+            Some(_) => failed(Rule::CursorPast),
+            None => failed(Rule::Chunk) || failed(Rule::UsedMark),
+        });
+        assert!(cursor.raw() == raw && unwritten);
+        return;
+    }
+    let used = used.unwrap();
+    let held = (used - from) / record;
+    let whole = |at: usize| size_field(&stores, chunk, from + at * record) as usize * 8 == record;
+    // The records given: up to the first of another size.
+    let asked = held.min(room);
+    let mut given = 0;
+    while given < asked && whole(given) {
+        given += 1;
+    }
+    for at in 0..out.len() {
+        let reference = chunk << UNIT_BITS | (from + at * record) / 8;
+        assert!(
+            out[at]
+                == if at < given {
+                    reference as u32
+                } else {
+                    before[at]
+                }
+        );
+    }
+    if given < asked {
+        assert!(failed(Rule::NoRecord) && cursor.raw() == raw);
+        kani::cover!(given == 1, "a damaged record after a whole one");
+        return;
+    }
+    assert!(piece == Ok(Some(given)));
+    let want = if given < room {
+        (chunk + 1) << 32 | CHUNK_HEADER
+    } else {
+        chunk << 32 | (from + given * record)
+    };
+    assert!(cursor.raw() == want as u64);
+    kani::cover!(
+        used == CHUNK_HEADER && chunk == 0,
+        "a chunk without records"
+    );
+    kani::cover!(
+        from == used && held == 0 && from > CHUNK_HEADER,
+        "a chunk read to its end"
+    );
+    kani::cover!(
+        given == 1 && from > CHUNK_HEADER,
+        "a piece that goes on inside a chunk"
+    );
+    kani::cover!(
+        given == 2 && room == 2,
+        "the output full at the chunk's end"
+    );
+    kani::cover!(given == 1 && held == 2, "the output full before it");
+    kani::cover!(given == 2 && room == 3, "a whole chunk and room left");
+}
+
+/// The pieces a scan has left by the model, from byte `byte` of chunk
+/// `chunk`, with `room` references a piece: for each chunk one for each
+/// time its records fill the output and one that goes on to the next
+/// chunk, and the last, which says that the scan is over.
+fn scan_left(stores: &Stores<2>, record: usize, room: usize, chunk: usize, byte: usize) -> usize {
+    let mut pieces = 1;
+    for at in chunk..stores.nchunks {
+        let from = if at == chunk { byte } else { CHUNK_HEADER };
+        pieces += (stores.used(at, record).unwrap() - from) / record / room + 1;
+    }
+    pieces
+}
+
+/// The count of the pieces of a scan, for an output of one to three places,
+/// the same every piece: over up to two chunks that pass their check, of up
+/// to two records of one key, a piece from any place of a record leaves
+/// one piece fewer by the model, and none when it says that the scan is
+/// over; and the model's count from the start is at most one for each
+/// chunk, one for each time the records of the table fill the output, and
+/// one more.
+#[kani::proof]
+#[kani::unwind(4)]
+fn a_scan_ends_within_its_most_pieces() {
+    let stores = Stores::<2>::any();
+    let region = StoreRegion::new(&stores);
+    let layout = pass_layout(&region, 1);
+    let record = layout.record_size;
+    let mut records = 0;
+    for chunk in 0..stores.nchunks {
+        let used = stores.used(chunk, record);
+        kani::assume(used.is_some());
+        let used = used.unwrap();
+        records += (used - CHUNK_HEADER) / record;
+        for at in 0..PASS_CHUNK_RECORDS {
+            let byte = CHUNK_HEADER + at * record;
+            kani::assume(byte >= used || size_field(&stores, chunk, byte) as usize * 8 == record);
+        }
+    }
+    let room = kani::any_where(|&room: &usize| (1..=PASS_CHUNK_RECORDS + 1).contains(&room));
+    let most = stores.nchunks + records / room + 1;
+    assert!(scan_left(&stores, record, room, 0, CHUNK_HEADER) <= most);
+    let chunk = kani::any_where(|&chunk| chunk <= stores.nchunks);
+    let byte = CHUNK_HEADER + kani::any_where(|&at: &usize| at <= PASS_CHUNK_RECORDS) * record;
+    kani::assume(chunk == stores.nchunks || byte <= stores.used(chunk, record).unwrap());
+    let before = scan_left(&stores, record, room, chunk, byte);
+    let mut cursor = Cursor::at(chunk, byte);
+    let mut out = [0; PASS_CHUNK_RECORDS + 1];
+    let piece = scan_piece(&region, &layout, &mut cursor, &mut out[..room]);
+    if piece == Ok(None) {
+        assert!(before == 1);
+        kani::cover!(chunk == 2, "the end");
+        return;
+    }
+    assert!(piece.is_ok());
+    let after = scan_left(&stores, record, room, cursor.chunk(), cursor.byte());
+    assert!(after + 1 == before);
+    kani::cover!(after == 6, "the longest scan but its first piece");
 }
 
 /// A piece of a cleared key from a cursor of any two words over any

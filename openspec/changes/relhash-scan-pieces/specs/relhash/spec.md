@@ -60,7 +60,11 @@ may run between two pieces, and what a pass left half done leaves.
   header among them, tells a chunk without records from the end of the
   scan, and leaves a cursor from which the next call goes on; and the
   table stays as it was
-- **Verified by:** pending
+- **Verified by:**
+  `crates/relhash/src/table/tests/records.rs::a_scan_in_pieces_gives_the_scan_s_records`;
+  `crates/relhash/src/table/tests/records.rs::a_piece_of_a_scan_reads_its_own_chunk_alone`;
+  `crates/relhash/src/table/proofs.rs::a_piece_of_a_scan_is_the_model`;
+  `crates/relhash/src/table/proofs.rs::a_scan_ends_within_its_most_pieces`
 
 #### Scenario: A cursor no pass wrote
 - **WHEN** a resumable pass is given a cursor of any value
