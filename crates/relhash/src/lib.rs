@@ -103,7 +103,8 @@
 //!   payload; [`PayloadColumns`] gives the payloads of a batch from its
 //!   columns, and [`TableMut::each_payload`] and
 //!   [`TableMut::payload_ptrs`] change them; [`TableMut::scan`] visits
-//!   every record from a [`Cursor`].
+//!   every record from a [`Cursor`], and [`TableMut::scan_piece`] those of
+//!   one chunk a call.
 //! - **A table that spills.** [`Partitions`] say which chunk the record
 //!   of a hash goes to; [`ChunkWriter`] appends to them and splits a
 //!   chunk by them, and [`TableMut::find_or_insert_partitioned`] groups
@@ -117,7 +118,8 @@
 //!   work, such as checking whether its user cancelled, between two
 //!   pieces: [`TableMut::regrow_piece`], [`TableMut::clear_key_piece`],
 //!   [`Table::bloom_piece`] and [`Table::try_build_bloom_piece`]. The
-//!   pass in one call is its pieces run to their end.
+//!   pass in one call is its pieces run to their end. The scan has its
+//!   piece too, [`TableMut::scan_piece`], over its own [`Cursor`].
 //! - **Masks and errors.** [`RowMask`] and [`RowMaskView`]; [`Error`],
 //!   [`Kind`] and [`Rule`].
 //!

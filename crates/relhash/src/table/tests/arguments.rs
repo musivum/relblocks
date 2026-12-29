@@ -635,8 +635,8 @@ const WRONGS: &[Wrong] = &[
         Rule::CursorPast,
         Leaves::Unchanged,
         |world| {
-            let table = quiet(|| world.table_mut())?;
             let used = world.used(0);
+            let table = quiet(|| world.table_mut())?;
             let mut cursor = Cursor::at(0, used + world.record_size);
             quiet(|| table.scan(&mut cursor, &mut [0; 7])).map(drop)
         },
@@ -648,6 +648,86 @@ const WRONGS: &[Wrong] = &[
         |world| {
             let table = quiet(|| world.table_mut())?;
             quiet(|| table.scan(&mut Cursor::start(), &mut [])).map(drop)
+        },
+    ),
+    (
+        "a piece from a cursor past the chunks",
+        Rule::Cursor,
+        Leaves::Unchanged,
+        |world| {
+            let table = quiet(|| world.table_mut())?;
+            let mut cursor = Cursor::at(world.lens.len() + 1, CHUNK_HEADER);
+            quiet(|| table.scan_piece(&mut cursor, &mut [0; 7])).map(drop)
+        },
+    ),
+    (
+        "a piece from a cursor inside a record",
+        Rule::Cursor,
+        Leaves::Unchanged,
+        |world| {
+            let table = quiet(|| world.table_mut())?;
+            let mut cursor = Cursor::at(0, CHUNK_HEADER + 8);
+            quiet(|| table.scan_piece(&mut cursor, &mut [0; 7])).map(drop)
+        },
+    ),
+    (
+        "a piece from a cursor past its chunk's records",
+        Rule::CursorPast,
+        Leaves::Unchanged,
+        |world| {
+            let used = world.used(0);
+            let table = quiet(|| world.table_mut())?;
+            let mut cursor = Cursor::at(0, used + world.record_size);
+            quiet(|| table.scan_piece(&mut cursor, &mut [0; 7])).map(drop)
+        },
+    ),
+    (
+        "a piece into no room",
+        Rule::EmptyWalk,
+        Leaves::Unchanged,
+        |world| {
+            let table = quiet(|| world.table_mut())?;
+            quiet(|| table.scan_piece(&mut Cursor::start(), &mut [])).map(drop)
+        },
+    ),
+    (
+        "a walk from past the chunks at no record's place",
+        Rule::Cursor,
+        Leaves::Unchanged,
+        |world| {
+            let table = quiet(|| world.table_mut())?;
+            let mut cursor = Cursor::at(world.lens.len(), CHUNK_HEADER + 8);
+            quiet(|| table.scan(&mut cursor, &mut [0; 7])).map(drop)
+        },
+    ),
+    (
+        "a walk that is over into no room",
+        Rule::EmptyWalk,
+        Leaves::Unchanged,
+        |world| {
+            let table = quiet(|| world.table_mut())?;
+            let mut cursor = Cursor::at(world.lens.len(), CHUNK_HEADER);
+            quiet(|| table.scan(&mut cursor, &mut [])).map(drop)
+        },
+    ),
+    (
+        "a piece from past the chunks at no record's place",
+        Rule::Cursor,
+        Leaves::Unchanged,
+        |world| {
+            let table = quiet(|| world.table_mut())?;
+            let mut cursor = Cursor::at(world.lens.len(), CHUNK_HEADER + 8);
+            quiet(|| table.scan_piece(&mut cursor, &mut [0; 7])).map(drop)
+        },
+    ),
+    (
+        "a piece that is over into no room",
+        Rule::EmptyWalk,
+        Leaves::Unchanged,
+        |world| {
+            let table = quiet(|| world.table_mut())?;
+            let mut cursor = Cursor::at(world.lens.len(), CHUNK_HEADER);
+            quiet(|| table.scan_piece(&mut cursor, &mut [])).map(drop)
         },
     ),
     (

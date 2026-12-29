@@ -45,8 +45,8 @@ impl Cursor {
 
     /// The cursor a caller stored as an integer. Any integer makes one: a
     /// walk checks it before it reads, a chunk that exists, a record's
-    /// place in it and no further than its used mark, and refuses another
-    /// with [`Rule::Cursor`](crate::Rule::Cursor) or
+    /// place in it and no further than its used mark, or the end, any such
+    /// place in the chunk after the last, and refuses another with [`Rule::Cursor`](crate::Rule::Cursor) or
     /// [`Rule::CursorPast`](crate::Rule::CursorPast).
     pub fn from_raw(raw: u64) -> Self {
         Self(raw)
@@ -463,51 +463,72 @@ pub(super) fn clear_key_piece<R: Region>(
 
 /// Visit the records from `cursor` on, chunk by chunk and in the order
 /// they were appended, as many as `out` holds; the count visited is
-/// returned and the cursor moves past them.
+/// returned and the cursor moves past them: [`scan_piece`] over a copy of
+/// the cursor until the output is full or no chunk is left, so an error in
+/// a later chunk leaves the caller's cursor as it was.
 pub(super) fn scan<R: Region>(
     region: &R,
     layout: &Layout,
     cursor: &mut Cursor,
     out: &mut [u32],
 ) -> Result<usize> {
-    // A count of 0 would read as the end of the walk.
+    let mut at = *cursor;
+    let mut count = 0;
+    while let Some(visited) = scan_piece(region, layout, &mut at, &mut out[count..])? {
+        count += visited;
+        if count == out.len() {
+            break;
+        }
+    }
+    *cursor = at;
+    Ok(count)
+}
+
+/// Visit the records of the cursor's chunk from `cursor` on, as many as
+/// `out` holds: the count visited, 0 for a chunk without more records, or
+/// `None` with the cursor as it was when no chunk is left. No byte of
+/// another chunk is read. The cursor moves past the records, to the next
+/// chunk when the output has room left.
+pub(super) fn scan_piece<R: Region>(
+    region: &R,
+    layout: &Layout,
+    cursor: &mut Cursor,
+    out: &mut [u32],
+) -> Result<Option<usize>> {
+    // A piece would visit nothing and stay where it is, without end.
     ensure!(!out.is_empty(), Error::wrong_call(Rule::EmptyWalk));
-    let access = Access::new(region, layout);
-    let (mut chunk, mut byte) = (cursor.chunk(), cursor.byte());
+    let (chunk, mut byte) = (cursor.chunk(), cursor.byte());
     ensure!(
         byte >= CHUNK_HEADER
             && (byte - CHUNK_HEADER).is_multiple_of(layout.record_size)
             && chunk <= region.chunks(),
         Error::wrong_call(Rule::Cursor).with(chunk).and(byte)
     );
-    // Past the used mark the walk would skip the rest of the chunk.
-    if chunk < region.chunks() {
-        let (used, _) = access.room(chunk)?;
-        ensure!(
-            byte <= used,
-            Error::wrong_call(Rule::CursorPast).with(chunk).and(byte)
-        );
+    if chunk == region.chunks() {
+        return Ok(None);
     }
+    let access = Access::new(region, layout);
+    // Past the used mark the walk would skip the rest of the chunk.
+    let (used, _) = access.room(chunk)?;
+    ensure!(
+        byte <= used,
+        Error::wrong_call(Rule::CursorPast).with(chunk).and(byte)
+    );
+    let mut places = records(&access, chunk, byte)?;
     let mut count = 0;
-    while count < out.len() && chunk < region.chunks() {
-        let mut places = records(&access, chunk, byte)?;
-        // The room of the output first: no record past it is read.
-        while count < out.len() {
-            let Some(record) = places.next() else {
-                break;
-            };
-            let (at, _) = record?;
-            out[count] = Place { chunk, byte: at }.reference();
-            count += 1;
-            byte = at + layout.record_size;
-        }
-        if count < out.len() {
-            chunk += 1;
-            byte = CHUNK_HEADER;
-        }
+    // The room of the output first: no record past it is read.
+    while count < out.len() {
+        let Some(record) = places.next() else {
+            *cursor = Cursor::at(chunk + 1, CHUNK_HEADER);
+            return Ok(Some(count));
+        };
+        let (at, _) = record?;
+        out[count] = Place { chunk, byte: at }.reference();
+        count += 1;
+        byte = at + layout.record_size;
     }
     *cursor = Cursor::at(chunk, byte);
-    Ok(count)
+    Ok(Some(count))
 }
 
 /// One piece of the move of the table to the index `to`, of `to.len()`

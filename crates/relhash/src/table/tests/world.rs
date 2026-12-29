@@ -623,6 +623,21 @@ pub(super) const CALLS: &[Call] = &[
         world.answers.extend(answers);
         result
     }),
+    ("scan in pieces", |world| {
+        let (mut cursor, mut out, mut answers) = (Cursor::start(), [0; 7], Vec::new());
+        let result = (|| {
+            let table = quiet(|| world.table_mut())?;
+            drain(|| {
+                let piece = quiet(|| table.scan_piece(&mut cursor, &mut out))?;
+                let Some(count) = piece else { return Ok(0) };
+                answers.extend(out[..count].iter().map(|&reference| u64::from(reference)));
+                // A chunk without records is a piece, not the end.
+                Ok(count + 1)
+            })
+        })();
+        world.answers.extend(answers);
+        result
+    }),
     ("scan unmarked", |world| {
         let (mut out, mut answers) = ([0; 7], Vec::new());
         let result = (|| {
