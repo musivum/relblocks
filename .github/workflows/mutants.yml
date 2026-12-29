@@ -9,7 +9,7 @@
 # at once to macOS's five. The AVX2 primitives compile on x86-64 alone:
 # their mutants have a job of their own on x86-64 Linux
 # (.cargo/mutants-avx2.toml). Every job requires the vector set of its
-# runner (TESSERA_REQUIRE_SIMD): a mutant that turns the set off leaves
+# runner (RELKERNELS_REQUIRE_SIMD): a mutant that turns the set off leaves
 # the row paths, which give the same answers, and only the test of the
 # set catches it.
 name: Mutants
@@ -74,7 +74,7 @@ jobs:
         env:
           TMPDIR: /dev/shm
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER: prlimit --as=4294967296 --
-          TESSERA_REQUIRE_SIMD: "1"
+          RELKERNELS_REQUIRE_SIMD: "1"
         run: |
           # 3, a timeout, outranks 2, a missed mutant, in cargo-mutants'
           # code: the list of the missed decides.
@@ -118,7 +118,7 @@ jobs:
         env:
           TMPDIR: /dev/shm
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER: prlimit --as=4294967296 --
-          TESSERA_REQUIRE_SIMD: "1"
+          RELKERNELS_REQUIRE_SIMD: "1"
           PACKAGE: ${{ inputs.package }}
         run: |
           package=()
@@ -168,7 +168,7 @@ jobs:
         env:
           TMPDIR: /dev/shm
           CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: prlimit --as=4294967296 --
-          TESSERA_REQUIRE_SIMD: "1"
+          RELKERNELS_REQUIRE_SIMD: "1"
           PACKAGE: ${{ inputs.package }}
         run: |
           args=()

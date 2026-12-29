@@ -38,7 +38,7 @@ jobs:
     # A runner without the vector set of its target fails a test, rather
     # than testing the row paths alone where the vector code was meant.
     env:
-      TESSERA_REQUIRE_SIMD: "1"
+      RELKERNELS_REQUIRE_SIMD: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Toolchain of rust-toolchain.toml
@@ -104,7 +104,7 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       API_TOOLCHAIN: nightly-2026-09-11
-      TESSERA_REQUIRE_SIMD: "1"
+      RELKERNELS_REQUIRE_SIMD: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Toolchain of rust-toolchain.toml
@@ -330,7 +330,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     env:
-      TESSERA_REQUIRE_SIMD: "1"
+      RELKERNELS_REQUIRE_SIMD: "1"
       RUSTUP_TOOLCHAIN: nightly-2026-09-11
       RUSTFLAGS: -Zsanitizer=address
       RUSTDOCFLAGS: -Zsanitizer=address
@@ -442,7 +442,7 @@ jobs:
         os: [ubuntu-24.04, macos-15]
     runs-on: ${{ matrix.os }}
     env:
-      TESSERA_REQUIRE_SIMD: "1"
+      RELKERNELS_REQUIRE_SIMD: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: The latest stable toolchain

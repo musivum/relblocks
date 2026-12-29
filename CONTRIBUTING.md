@@ -66,7 +66,7 @@ request's changed lines
 dependencies ([audit.yml](.github/workflows/audit.yml)). Every night
 it runs each fuzz target for twenty minutes
 ([nightly.yml](.github/workflows/nightly.yml)). The jobs that test the
-vector code set `TESSERA_REQUIRE_SIMD=1`, so that a runner without the
+vector code set `RELKERNELS_REQUIRE_SIMD=1`, so that a runner without the
 vector set of its target fails rather than tests the row paths alone.
 
 ## When work needs an OpenSpec change
