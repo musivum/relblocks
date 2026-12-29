@@ -288,6 +288,7 @@ pub fn relhash::TableMut<'a>::payloads(&mut self) -> relhash::PayloadCursor<'_>
 pub unsafe fn relhash::TableMut<'a>::regrow(&mut self, index: *mut u8, len: usize, capacity: u64) -> core::result::Result<(), relhash::Error>
 pub unsafe fn relhash::TableMut<'a>::regrow_piece(&mut self, index: *mut u8, len: usize, capacity: u64, pass: &mut relhash::Pass) -> core::result::Result<bool, relhash::Error>
 pub fn relhash::TableMut<'a>::scan(&self, cursor: &mut relhash::Cursor, out: &mut [u32]) -> core::result::Result<usize, relhash::Error>
+pub fn relhash::TableMut<'a>::scan_piece(&self, cursor: &mut relhash::Cursor, out: &mut [u32]) -> core::result::Result<core::option::Option<usize>, relhash::Error>
 impl<'a> core::ops::deref::Deref for relhash::TableMut<'a>
 pub type relhash::TableMut<'a>::Target = relhash::Table<'a>
 pub fn relhash::TableMut<'a>::deref(&self) -> &relhash::Table<'a>

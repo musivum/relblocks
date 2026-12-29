@@ -1,6 +1,6 @@
 ## 1. The scan in pieces
 
-- [ ] 1.1 `relhash`: `TableMut::scan_piece` as the design says, and
+- [x] 1.1 `relhash`: `TableMut::scan_piece` as the design says, and
       `TableMut::scan` as that call repeated over a copy of the same
       cursor; its documentation, and its place in the overview of
       `crates/relhash/src/lib.rs`; the snapshot of the public API; the

@@ -722,9 +722,85 @@ impl<'a> TableMut<'a> {
     /// `out`, the count is returned and the cursor moves past them; 0
     /// means the walk is over. It visits every record below the used
     /// marks, linked or not. A walk reads the chunks' used marks, which
-    /// writers move, so it needs the table to itself.
+    /// writers move, so it needs the table to itself. One call may cross
+    /// any number of chunks without records; [`Self::scan_piece`] is the
+    /// walk that does not.
     pub fn scan(&self, cursor: &mut Cursor, out: &mut [u32]) -> Result<usize> {
         writer::scan(&self.0.region, &self.0.layout, cursor, out)
+    }
+
+    /// Visit the records of one chunk, from `cursor` on: the walk of
+    /// [`Self::scan`] a piece a call, so that a caller can do other work
+    /// between two calls however many chunks the table has.
+    ///
+    /// `Some(count)` gives the references of `count` records in
+    /// `out[..count]`, linked or not, in the order they were appended to
+    /// the chunk, and moves the cursor past them; the rest of `out` stays
+    /// as it was. `None` means that the walk is over. A count of 0 does
+    /// not: it is a chunk without more records, and the next call goes on
+    /// after it.
+    ///
+    /// A call visits the records of the cursor's chunk alone, as many as
+    /// `out` holds, and reads no other chunk. When `out` has room left, the
+    /// cursor moves to the next chunk. When `out` is full, the cursor stays
+    /// after the last record given; if that one was the chunk's last, the
+    /// next call gives 0. So a walk of a table's `n` records from
+    /// [`Cursor::start`] takes at most `chunks + n / out.len() + 1` calls,
+    /// for an `out` of one length: one that ends each chunk, one for each
+    /// time `out` fills, and the one that returns `None`.
+    ///
+    /// Between two calls the caller keeps the cursor, and the table keeps
+    /// its chunks and their records: a record appended behind the cursor
+    /// would be missed. The caller may read the records it was given and
+    /// change their payloads. The walk writes nothing into the table, so it
+    /// may be left after any call.
+    ///
+    /// # Errors
+    ///
+    /// A failed call leaves the cursor as it was; `out` may hold references
+    /// already. The caller's mistakes: an empty `out`
+    /// ([`Rule::EmptyWalk`](crate::Rule::EmptyWalk)); a cursor that is no
+    /// place of a record, or lies past the end of the walk, which is any
+    /// such place in the chunk after the last
+    /// ([`Rule::Cursor`](crate::Rule::Cursor)); one past its chunk's
+    /// records ([`Rule::CursorPast`](crate::Rule::CursorPast)); and a block
+    /// that cannot be a chunk ([`Rule::Chunk`](crate::Rule::Chunk)). A
+    /// damaged table: a used mark that ends no record
+    /// ([`Rule::UsedMark`](crate::Rule::UsedMark)), and a record of another
+    /// size than the table's ([`Rule::NoRecord`](crate::Rule::NoRecord)).
+    ///
+    /// ```
+    /// # #[cfg(feature = "alloc")] {
+    /// use relhash::{Cursor, KeySource, OwnedTable, RowMaskView, TableConfig};
+    /// # struct Keys([i64; 3]);
+    /// # impl KeySource for Keys {
+    /// #     fn nkeys(&self) -> usize { 1 }
+    /// #     fn nrows(&self) -> usize { 3 }
+    /// #     fn word(&self, _: usize, _: usize, rows: u64, out: &mut [i64; 64]) -> Option<u64> {
+    /// #         out[..3].copy_from_slice(&self.0);
+    /// #         Some(rows)
+    /// #     }
+    /// # }
+    /// let config = TableConfig { nkeys: 1, payload_size: 0 };
+    /// let mut table = OwnedTable::new(&config, 100, 4096)?;
+    /// let all = RowMaskView::try_new(3, &[0b111])?;
+    /// let mut refs = [0; 3];
+    /// // Three records, which go to one chunk.
+    /// table.insert(&[7, 8, 9], &Keys([7, 8, 9]), all, None, &mut refs)?;
+    ///
+    /// let table = table.table_mut()?;
+    /// let (mut cursor, mut out, mut pieces) = (Cursor::start(), [0; 3], Vec::new());
+    /// while let Some(count) = table.scan_piece(&mut cursor, &mut out)? {
+    ///     pieces.push(out[..count].to_vec());
+    ///     // Here the caller may look whether it was cancelled.
+    /// }
+    /// // They filled `out`, so one more call found the chunk at its end.
+    /// assert_eq!(pieces, [refs.to_vec(), vec![]]);
+    /// # }
+    /// # Ok::<(), relhash::Error>(())
+    /// ```
+    pub fn scan_piece(&self, cursor: &mut Cursor, out: &mut [u32]) -> Result<Option<usize>> {
+        writer::scan_piece(&self.0.region, &self.0.layout, cursor, out)
     }
 
     /// A cursor over the payloads of the table's records, to change them

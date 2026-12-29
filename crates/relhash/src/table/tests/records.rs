@@ -4,6 +4,7 @@
 
 use anyhow::{Result, ensure};
 
+use super::world::quiet;
 use super::*;
 use crate::table::testing::{Column, Keys, refusal};
 
@@ -829,6 +830,149 @@ fn regrowing_keeps_records_and_their_references() -> Result<()> {
         "no shrinking"
     );
     assert_eq!(table.table()?.stats().records, 100);
+    Ok(())
+}
+
+/// A table of chunks of four records, `held[chunk]` of them in each, and
+/// the references the appends gave, chunk by chunk.
+fn table_holding(held: &[usize]) -> Result<(OwnedTable, Vec<Vec<u32>>)> {
+    let record = record_bytes(&ONE_INT4)?;
+    let mut table = OwnedTable::new(&ONE_INT4, 64, CHUNK_HEADER + 4 * record)?;
+    let mut refs = Vec::new();
+    for (chunk, &rows) in held.iter().enumerate() {
+        ensure!(table.add_chunk()? == chunk);
+        let values: Vec<i32> = (0..rows as i32).collect();
+        let hashes: Vec<u32> = values.iter().map(|&value| hash_i32(value)).collect();
+        let (keys, mut pending, mut given) =
+            ([Column::new(&values, None)], all_rows(rows), vec![0; rows]);
+        let placed = table.table_mut()?.append(
+            chunk,
+            None,
+            &mut Batch::new(&hashes, &Keys(&keys), &mut pending, &mut given)?,
+        )?;
+        ensure!(placed == rows, "{placed} rows of {rows} placed");
+        refs.push(given);
+    }
+    Ok((table, refs))
+}
+
+/// A scan in pieces, one a call from the words of the cursor before it,
+/// against a model of a scan: each chunk gives its records in order, as
+/// many a piece as the output holds, then a piece of what is left, none
+/// for a chunk without records or one whose records filled the output;
+/// then the end, which stays. The scan in one call gives the same records
+/// and cursors, and neither changes the table.
+#[test]
+fn a_scan_in_pieces_gives_the_scan_s_records() -> Result<()> {
+    let tables: [&[usize]; 5] = [&[], &[0], &[4, 0, 4], &[0, 3, 0, 0, 4, 1, 0], &[4, 4]];
+    for held in tables {
+        for room in [1, 2, 3, 4, 5, 100] {
+            let what = format!("{held:?} by {room}");
+            let (mut table, refs) = table_holding(held)?;
+            let before: Vec<Vec<u64>> = (0..held.len())
+                .map(|chunk| table.chunk_words(chunk).to_vec())
+                .collect();
+            let mut model: Vec<Vec<u32>> = Vec::new();
+            for given in &refs {
+                let whole = given.chunks_exact(room);
+                let rest = whole.remainder().to_vec();
+                model.extend(whole.map(<[u32]>::to_vec));
+                model.push(rest);
+            }
+            let writer = table.table_mut()?;
+            let (mut raw, mut pieces, mut out) = (Cursor::start().raw(), Vec::new(), [0; 100]);
+            // One more than the model's, so that a scan without end fails.
+            for _ in 0..=model.len() {
+                let mut cursor = Cursor::from_raw(raw);
+                let piece = quiet(|| writer.scan_piece(&mut cursor, &mut out[..room]))?;
+                let Some(count) = piece else {
+                    ensure!(cursor.raw() == raw, "{what}: the end moved the cursor");
+                    break;
+                };
+                pieces.push(out[..count].to_vec());
+                raw = cursor.raw();
+            }
+            ensure!(pieces == model, "{what}: {pieces:?}, not {model:?}");
+            ensure!(raw == Cursor::at(held.len(), CHUNK_HEADER).raw(), "{what}");
+
+            // The scan in one call: the references in runs of `room`.
+            let all: Vec<u32> = refs.concat();
+            let mut cursor = Cursor::start();
+            for run in all.chunks(room) {
+                let count = quiet(|| writer.scan(&mut cursor, &mut out[..room]))?;
+                ensure!(out[..count] == *run, "{what}: a run of the scan");
+                let (chunk, byte) = placement(run[run.len() - 1]);
+                let past = Cursor::at(chunk, byte + writer.record_size());
+                let end = Cursor::at(held.len(), CHUNK_HEADER);
+                ensure!(cursor == if count == room { past } else { end }, "{what}");
+            }
+            ensure!(writer.scan(&mut cursor, &mut out[..room])? == 0, "{what}");
+            ensure!(cursor.raw() == raw, "{what}: the scans' last cursors");
+            for (chunk, words) in before.iter().enumerate() {
+                ensure!(table.chunk_words(chunk) == words, "{what}: chunk {chunk}");
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The end of a scan at any place a record could have past the last
+/// chunk; and a chunk damaged behind two others, at its used mark or at
+/// its second record: only its own piece meets the damage, and the scan in
+/// one call fails with the cursor where the caller left it, inside the
+/// first chunk, and the records before the damage given.
+#[test]
+fn a_piece_of_a_scan_reads_its_own_chunk_alone() -> Result<()> {
+    const UNTOUCHED: u32 = u32::MAX;
+    let record = record_bytes(&ONE_INT4)?;
+    let first = CHUNK_HEADER + record;
+    let used_mark = 0;
+    let second_record = (first + RECORD_SIZE_OFFSET) / 8;
+    for (word, rule, read) in [
+        (used_mark, Rule::UsedMark, 0),
+        (second_record, Rule::NoRecord, 1),
+    ] {
+        let (mut table, refs) = table_holding(&[4, 0, 4])?;
+        let end = Cursor::at(3, first + record);
+        let (mut cursor, mut out) = (end, [UNTOUCHED; 16]);
+        assert_eq!(table.table_mut()?.scan_piece(&mut cursor, &mut out)?, None);
+        assert_eq!(table.table_mut()?.scan(&mut cursor, &mut out)?, 0);
+        assert_eq!((cursor, out), (end, [UNTOUCHED; 16]));
+
+        // Every byte of the word another one, so of the field it holds.
+        table.chunk_words(2)[word] ^= 0x0101_0101_0101_0101;
+        let writer = table.table_mut()?;
+        let from = Cursor::at(0, first);
+        let mut cursor = from;
+        let failed = refusal(writer.scan(&mut cursor, &mut out));
+        assert_eq!(failed, Some((Kind::Damaged, rule)));
+        assert_eq!(cursor, from, "a scan that failed moved its cursor");
+        let given = [&refs[0][1..], &refs[2][..read]].concat();
+        assert_eq!(out[..given.len()], given);
+        assert!(out[given.len()..].iter().all(|&word| word == UNTOUCHED));
+
+        out.fill(UNTOUCHED);
+        assert_eq!(writer.scan_piece(&mut cursor, &mut out)?, Some(3));
+        assert_eq!(out[..4], [&refs[0][1..], &[UNTOUCHED]].concat());
+        assert_eq!(writer.scan_piece(&mut cursor, &mut out)?, Some(0));
+        let damaged = Cursor::at(2, CHUNK_HEADER);
+        assert_eq!(cursor, damaged);
+        out.fill(UNTOUCHED);
+        let failed = refusal(writer.scan_piece(&mut cursor, &mut out));
+        assert_eq!(failed, Some((Kind::Damaged, rule)));
+        assert_eq!(cursor, damaged, "a piece that failed moved its cursor");
+        assert_eq!(out[..read], refs[2][..read]);
+        assert!(out[read..].iter().all(|&word| word == UNTOUCHED));
+
+        // No room is told before a cursor of no record.
+        for raw in [0, u64::MAX] {
+            let mut cursor = Cursor::from_raw(raw);
+            let failed = Some((Kind::WrongCall, Rule::EmptyWalk));
+            assert_eq!(refusal(writer.scan(&mut cursor, &mut [])), failed);
+            assert_eq!(refusal(writer.scan_piece(&mut cursor, &mut [])), failed);
+            assert_eq!(cursor.raw(), raw);
+        }
+    }
     Ok(())
 }
 

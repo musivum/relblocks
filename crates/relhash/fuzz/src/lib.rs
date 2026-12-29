@@ -543,7 +543,23 @@ impl World {
             5 => {
                 let table = self.table_mut()?;
                 let (mut cursor, mut out) = (Cursor::start(), vec![0; 1 + input.below(70)]);
-                drain(most_steps, || table.scan(&mut cursor, &mut out))?;
+                let whole = drain(most_steps, || table.scan(&mut cursor, &mut out));
+                // A walk a chunk a call, from any cursor at times, also
+                // over a table whose whole scan fails.
+                let mut cursor = match input.byte() % 4 {
+                    0 => Cursor::start(),
+                    1 => Cursor::from_raw(input.u64()),
+                    _ => {
+                        let chunk = input.below(self.lens.len() + 2);
+                        let byte = CHUNK_HEADER + input.below(8) * table.record_size();
+                        Cursor::from_raw((chunk as u64) << 32 | byte as u64)
+                    }
+                };
+                drain(most_steps + self.lens.len(), || {
+                    let piece = table.scan_piece(&mut cursor, &mut out)?;
+                    Ok(piece.map_or(0, |count| count + 1))
+                })?;
+                whole?;
             }
             6 => {
                 let table = self.table()?;
