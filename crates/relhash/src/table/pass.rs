@@ -127,13 +127,15 @@ pub(super) const SHARED: &[Phase] = &[
 /// unchanged with the same table to every piece until one says the pass
 /// is done. A pass ends after at most [`Pass::most_pieces`] pieces.
 ///
-/// Any two words make a cursor ([`Pass::from_raw`]): a piece checks the
-/// cursor before it reads, and fails with [`Rule::Phase`] for a phase the
-/// pass has not, or with [`Rule::Cursor`] or [`Rule::Boundary`] for a
-/// place outside the records. A cursor no pass wrote that passes these
-/// checks still ends the pass within the count of pieces, reading and
-/// writing nothing but the table's blocks, though what the pass leaves
-/// may then be wrong.
+/// Any two words make a cursor ([`Pass::from_raw`]). A piece checks its
+/// phase and its chunk before it reads any chunk, and a place among the
+/// records then against the chunk's used mark; the count of records in the
+/// index's header may be read before. It fails with [`Rule::Phase`] for a
+/// phase the pass has not, or with [`Rule::Cursor`] or [`Rule::Boundary`]
+/// for a place outside the records. A cursor no pass wrote that passes
+/// these checks still ends the pass within the count of pieces, reading
+/// and writing nothing but the table's blocks and what the caller gave the
+/// pass to fill, though what the pass leaves may then be wrong.
 ///
 /// [`TableMut::clear_key_piece`]: super::TableMut::clear_key_piece
 /// [`TableMut::regrow_piece`]: super::TableMut::regrow_piece

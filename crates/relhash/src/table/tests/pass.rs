@@ -2,7 +2,8 @@
 //! clearing of a key and the regrowth, stopped after every piece and
 //! resumed from their cursors' words, over tables whose chunks hold more
 //! records than a piece takes, and none; their counts of pieces against
-//! the most; and cursors of any value over the world's tables.
+//! the most; each pass in one call against its pieces; and cursors of any
+//! value over the world's tables.
 
 use std::collections::BTreeMap;
 
@@ -295,6 +296,128 @@ fn a_shared_filter_built_in_pieces_is_the_model() -> Result<()> {
     Ok(())
 }
 
+/// Every word of a table: its index's and its chunks'.
+fn table_words(table: &mut OwnedTable) -> (Vec<u64>, Vec<Vec<u64>>) {
+    (table.index_words().to_vec(), chunk_words(table))
+}
+
+/// Run `piece` over a cursor made of its words again before every piece,
+/// until it gives the pass's result.
+fn in_pieces<T>(mut piece: impl FnMut(&mut Pass) -> Result<Option<T>>) -> Result<T> {
+    let mut raw = Pass::start().raw();
+    loop {
+        let mut pass = Pass::from_raw(raw);
+        if let Some(result) = piece(&mut pass)? {
+            return Ok(result);
+        }
+        raw = pass.raw();
+    }
+}
+
+/// Each of the four passes in one call and in pieces, over equal tables
+/// and, for a shared build, equal filters, not claimed and claimed by
+/// another participant: the same result, chunks, index and filter. A
+/// cleared key leaves the index as it was, and a filter the whole table.
+#[test]
+fn a_pass_in_one_call_is_its_pieces() -> Result<()> {
+    for nrows in sizes() {
+        for empty in [false, true] {
+            let what = format!("{nrows} rows, an empty chunk: {empty}");
+            let (mut whole, mut pieces) = (table_of(nrows, empty)?, table_of(nrows, empty)?);
+            let before = table_words(&mut whole);
+            ensure!(table_words(&mut pieces) == before, "{what}: unequal tables");
+
+            let nwords = bloom::words_for(nrows as u64)?;
+            let (mut one, mut other) = (vec![u64::MAX; nwords], vec![1; nwords]);
+            whole.table()?.bloom(&mut one)?;
+            in_pieces(|pass| {
+                let done = pieces.table()?.bloom_piece(&mut other, pass)?;
+                Ok(done.then_some(()))
+            })?;
+            ensure!(one == other, "{what}: the filters");
+
+            for claimed in [false, true] {
+                let mut filters = [vec![0; 1 + nwords], vec![0; 1 + nwords]];
+                let mut built = [None; 2];
+                for (at, words) in filters.iter_mut().enumerate() {
+                    let filter = bloom::SharedFilter::from_mut(words)?;
+                    filter.init();
+                    ensure!(!claimed || bloom::FilterShared::claim(&filter));
+                    built[at] = Some(if at == 0 {
+                        whole.table()?.try_build_bloom(&filter)?
+                    } else {
+                        in_pieces(|pass| {
+                            Ok(pieces.table()?.try_build_bloom_piece(&filter, pass)?)
+                        })?
+                    });
+                }
+                ensure!(built == [Some(!claimed); 2], "{what}: built {built:?}");
+                ensure!(filters[0] == filters[1], "{what}: the shared filters");
+            }
+            ensure!(
+                table_words(&mut whole) == before,
+                "{what}: a filter's table"
+            );
+            ensure!(table_words(&mut pieces) == before, "{what}: and in pieces");
+
+            let capacity = 4 * nrows as u64 + 8;
+            let len = index_size(&CONFIG, capacity)?;
+            let mut indexes = [vec![0_u64; len / 8], vec![0_u64; len / 8]];
+            let [one, other] = &mut indexes;
+            // Each table through one handle from here on: the regrowth moves
+            // the handle to the new index, and its owner keeps the old one.
+            let (mut whole_table, mut pieces_table) = (whole.table_mut()?, pieces.table_mut()?);
+            // SAFETY: the new index is ours alone.
+            unsafe { whole_table.regrow(one.as_mut_ptr().cast(), len, capacity) }?;
+            in_pieces(|pass| {
+                let index = other.as_mut_ptr().cast();
+                // SAFETY: the new index is ours alone, the same each piece.
+                let done = unsafe { pieces_table.regrow_piece(index, len, capacity, pass) }?;
+                Ok(done.then_some(()))
+            })?;
+            let stats = whole_table.stats();
+            ensure!(
+                stats.region_len == len as u64,
+                "{what}: still the old index"
+            );
+            ensure!(stats.records == nrows as u64, "{what}: the records");
+            ensure!(pieces_table.stats() == stats, "{what}: the regrown tables");
+            let found = records_by_key(&whole_table, nrows, true)?;
+            ensure!(
+                records_by_key(&pieces_table, nrows, true)? == found,
+                "{what}: the groups"
+            );
+
+            let cleared = whole_table.clear_key(0)?;
+            let count = in_pieces(|pass| Ok(pieces_table.clear_key_piece(0, pass)?))?;
+            ensure!(
+                cleared == count && count == nrows as u64,
+                "{what}: the counts"
+            );
+            ensure!(
+                whole_table.stats() == stats,
+                "{what}: a cleared key's index"
+            );
+            ensure!(indexes[0] == indexes[1], "{what}: the new indexes");
+            let after = table_words(&mut whole);
+            ensure!(
+                table_words(&mut pieces) == after,
+                "{what}: the cleared tables"
+            );
+            ensure!(after.0 == before.0, "{what}: the old index");
+
+            // The index of a cleared key, of equal tables whose own it is.
+            let (mut whole, mut pieces) = (table_of(nrows, empty)?, table_of(nrows, empty)?);
+            whole.table_mut()?.clear_key(0)?;
+            in_pieces(|pass| Ok(pieces.table_mut()?.clear_key_piece(0, pass)?))?;
+            let after = table_words(&mut whole);
+            ensure!(table_words(&mut pieces) == after, "{what}: a key cleared");
+            ensure!(after.0 == before.0, "{what}: the index of a cleared key");
+        }
+    }
+    Ok(())
+}
+
 /// A cursor of any two words given to each of the four passes over a
 /// world's table:
 /// the pass fails with a wrong call, or ends within the most pieces;
@@ -326,7 +449,7 @@ fn a_cursor_of_any_value_ends_or_fails() {
                 let piece = quiet(|| world.table_mut()?.clear_key_piece(0, &mut pass));
                 pieces += 1;
                 match piece {
-                    Ok(None) if pieces <= most => {}
+                    Ok(None) if pieces < most => {}
                     Ok(None) => break Err(None),
                     Ok(Some(_)) => break Ok(()),
                     Err(error) => break Err(Some(error)),
@@ -378,7 +501,7 @@ fn a_cursor_of_any_value_ends_or_fails() {
                 });
                 pieces += 1;
                 match piece {
-                    Ok(false) => prop_assert!(pieces <= most, "past the most pieces"),
+                    Ok(false) => prop_assert!(pieces < most, "past the most pieces"),
                     Ok(true) | Err(_) => break,
                 }
             }
@@ -392,7 +515,7 @@ fn a_cursor_of_any_value_ends_or_fails() {
                 let piece = quiet(|| world.table()?.bloom_piece(&mut words, &mut pass));
                 pieces += 1;
                 match piece {
-                    Ok(false) => prop_assert!(pieces <= most, "past the most pieces"),
+                    Ok(false) => prop_assert!(pieces < most, "past the most pieces"),
                     Ok(true) | Err(_) => break,
                 }
             }
@@ -406,7 +529,7 @@ fn a_cursor_of_any_value_ends_or_fails() {
                 let piece = quiet(|| world.table()?.try_build_bloom_piece(&filter, &mut pass));
                 pieces += 1;
                 match piece {
-                    Ok(None) => prop_assert!(pieces <= most, "past the most pieces"),
+                    Ok(None) => prop_assert!(pieces < most, "past the most pieces"),
                     Ok(Some(_)) | Err(_) => break,
                 }
             }

@@ -49,7 +49,8 @@ may run between two pieces, and what a pass left half done leaves.
   key, and whether a shared filter was built; the clearing of a key
   leaves the index as it was, and the build of a filter the index and
   the chunks
-- **Verified by:** pending
+- **Verified by:**
+  `crates/relhash/src/table/tests/pass.rs::a_pass_in_one_call_is_its_pieces`
 
 #### Scenario: A scan in pieces gives the scan's records
 - **WHEN** the scan that stops at the end of a chunk runs over any

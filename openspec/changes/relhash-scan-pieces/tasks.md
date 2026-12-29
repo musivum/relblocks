@@ -23,7 +23,7 @@
       command of CI's job `kani` for `relhash`, with its limit of a
       harness and its check that every cover is met;
       `.github/scripts/check-specs.sh`
-- [ ] 1.3 `relhash`: a test that gives equal tables to each pass in one
+- [x] 1.3 `relhash`: a test that gives equal tables to each pass in one
       call and to its pieces, and for the shared build equal filters,
       one not claimed and one claimed by another, and finds the same
       chunks, index, filter and result, and, in both, the index as it
