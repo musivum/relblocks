@@ -1,27 +1,23 @@
 # relhash: how it is built
 
 A hash join and a grouping both need to find rows by a key fast. The
-crate `relhash` is the hash table they keep such rows in. It is
-written in Rust, takes all its memory from its caller, and works the
-same in one process and in memory that several processes share.
-Tessera's C nodes call it through `tessera/table.h`.
+crate `relhash` is the hash table they keep such rows in. It is written
+in Rust, takes all its memory from its caller, and works the same in one
+process and in memory that several processes share. It depends on no
+database and knows no type of one: what it stores is words and bytes.
 
-This page explains where the crate ends and its caller begins, what
-the table is made of, how a batch of rows goes in and how it is looked
-up, how a caller reaches its payloads, how the table grows, and how
-several processes use one table at once. Then it explains what the
-crate gives a caller to keep beside the table: partitions when the
-table spills, a Bloom filter of its keys, and the marks of a RIGHT or
-FULL join. Last, it explains how a call fails, and what shows that
-bytes which are not a table give an error and never a crash. The
-exact bytes, limits and rules are written once, in the documentation
-of the crate's items, which the crate's spec, [spec.md](spec.md) next
-to this page, links to. Where this page leans on a rule, it links to
-the source file whose documentation states it. How Tessera's
-nodes use the table, the steps of a shared build, the words of a spill
-and the levels of partitions, and what a call checks, are explained in
-the design of
-[hash-table](https://github.com/musivum/tessera/blob/main/openspec/specs/hash-table/design.md).
+This page explains where the crate ends and its caller begins, what the
+table is made of, how a batch of rows goes in and how it is looked up,
+how a caller reaches its payloads, how the table grows, and how several
+processes use one table at once. Then it explains what the crate gives a
+caller to keep beside the table: partitions when the table spills, a
+Bloom filter of its keys, and the marks of a RIGHT or FULL join. Last,
+it explains how a call fails, and what shows that bytes which are not a
+table give an error and never a crash. The exact bytes, limits and rules
+are written once, in the documentation of the crate's items, which the
+crate's spec, [spec.md](spec.md) next to this page, links to. Where this
+page leans on a rule, it links to the source file whose documentation
+states it.
 
 ## Background: keys, hashes, buckets, chains
 
@@ -35,14 +31,14 @@ not always. The caller computes the hash; the table only uses it.
 
 The table keeps each column of a key in a word of 8 bytes and compares
 keys bit for bit; it gives a word no type. The caller fills the words
-through a **source of keys**, `KeySource`, a word of 64 rows at a
-time. Tessera's key columns fill them in two forms: an `int4`, widened
-to 8 bytes with its sign, and an `int8`. A key of another SQL type
-goes in in one of these two forms, either as its value or as a number
-that stands for it, as [Keys of each SQL
-type](https://github.com/musivum/tessera/blob/main/openspec/specs/hash-table/design.md#keys-of-each-sql-type)
-in the design of
-`hash-table` tells.
+through a **source of keys**, `KeySource`, a word of 64 rows at a time.
+An integer of 8 bytes, an `i64`, is its own word, and a shorter one is
+widened with its sign. A key of any other type goes in either as an
+integer that keeps its value, such as a date as a count of days, or as a
+number that stands for it, such as a string's number in a dictionary. A
+join may give a hash of 64 bits of a string instead, if it compares the
+strings of the rows found and goes on to the next match when they
+differ. A grouping may not: two strings of one hash would be one group.
 
 A hash table keeps an array of **buckets**. A row goes to the bucket
 that its hash picks. Rows whose hashes pick the same bucket are linked
@@ -69,9 +65,8 @@ the row it will return. A grouping keeps there the states of its
 aggregates, such as a running sum.
 
 The table works on **batches**: one call puts in, or looks up, all the
-rows of a batch, kept by column: a hash for every row, the source of
-its keys, and a mask of the rows to work on. Tessera passes rows
-between its nodes in batches of up to 64.
+rows of a batch, kept by column: a hash for every row, the source of its
+keys, and a mask of the rows to work on.
 
 A **mask** says which rows of a batch a call works on: one bit for each
 row, 1 for a row the call takes and 0 for a row it leaves alone. The
@@ -117,10 +112,10 @@ are the ones this table answers.
    at a record a wait for memory. How can a batch of lookups hide these
    waits?
 7. The engine counts the memory of a query and raises its errors in a
-   way of its own: PostgreSQL's error must not pass through Rust code,
-   and memory the table allocated would be memory PostgreSQL does not
-   count. How does a call say "this chunk is full" or "the buckets are
-   too few"?
+   way of its own: an error of an engine in C, which jumps over the
+   frames in between, must not pass through Rust code, and memory the
+   table allocated would be memory the engine does not count. How does a
+   call say "this chunk is full" or "the buckets are too few"?
 8. A table may not fit in the memory its caller is given. The caller
    then writes some records to disk and reads them back later, a part
    at a time, and a part read back may still be too large. How does
@@ -168,15 +163,12 @@ x86-64, where they have not been measured yet.
   code runs in a plan of one process, where the compare-and-swap never
   fails. Its price there was measured too, and it was not the main cost
   of an insertion.
-- **Wrong bytes are an error, not a crash** (question 4). Every call
-  checks the whole header of the table. Every reference is checked
-  against its chunk before it is followed. A walk down a chain takes at
-  most as many steps as the table has records, so a chain that loops is
-  found. The price is a fixed part of every call, a few hundred
-  instructions, and one comparison per step. [Checks and
-  errors](https://github.com/musivum/tessera/blob/main/openspec/specs/hash-table/design.md#checks-and-errors)
-  in the design of
-  `hash-table` explains each check.
+- **Wrong bytes are an error, not a crash** (question 4). Making a
+  handle over a table checks its whole header. Every reference is
+  checked against its chunk before it is followed. A walk down a chain
+  takes at most as many steps as the table has records, so a chain that
+  loops is found. The price is a few hundred instructions for each
+  handle, and one comparison per step.
 - **Two ways to put a row in** (question 5). A join *appends* rows,
   and equal keys make separate records. A grouping asks to *find or
   insert*: each row gets the one record of its key, which is made when
@@ -193,12 +185,12 @@ x86-64, where they have not been measured yet.
   larger than the cache.
 - **Nothing kept, nothing raised** (question 7). The crate keeps nothing
   between calls, and the table's memory is all the caller's. A call
-  allocates nothing; the list of the columns of a payload, up to 2048
-  of them, is kept on the stack. A row that does not fit stays in the
+  allocates nothing; the list of the columns of a payload, up to 2048 of
+  them, is kept on the stack. A row that does not fit stays in the
   call's mask of rows still to place; the caller adds a chunk, or makes
   a larger index, and calls again. Every error is a value of one word
-  that the call returns, and Tessera raises it as a PostgreSQL error
-  after the call.
+  that the call returns, and the caller raises it in its own way after
+  the call.
 - **Parts by the low bits of the hash** (question 8). A table that
   spills keeps its records in partitions, chosen by the low bits of the
   hash already in each record, each with chunks of its own. A part read
@@ -305,32 +297,28 @@ line decides what lies on each side.
 - **With its caller**: what a payload means and how it changes, such as
   the states of aggregates and their sums; the items of a sort; reading
   keys from the caller's columns; the steps of a build by several
-  processes; and the files of a spill. Tessera's kernels keep all of
-  these, over the calls this page describes.
+  processes; and the files of a spill.
 
-The crate depends on no crate of Tessera. The masks of rows belong to
-the crate, since its calls take them. The kernels use them too, from the
-crate `relkernels`, which exports them again. So `relkernels` depends on
-the crate, which may look upside down. A third crate for
-the masks alone was refused: about 450 lines, and one more crate to
-keep.
+The masks of rows belong to the crate, since its calls take them. The
+kernels of the crate `relkernels` take them too, and it exports them
+again. So `relkernels` depends on the crate, which may look upside down.
+A third crate for the masks alone was refused: about 450 lines, and one
+more crate to keep.
 
-A view of a mask is its count of rows and its words. Arrow's bitmaps
-can also start at a bit inside a byte. No source of Tessera gives such
-a mask, so the crate has no such form; it can come with a source that
-needs it. A read of a word past a mask's words panics. A check there
-would cost 4 to 9 instructions a word in the loops of Tessera's
-kernels. A mask is the caller's argument, not the table's bytes, so
-the promise over any bytes does not cover it.
+A view of a mask is its count of rows and its words. Arrow's bitmaps can
+also start at a bit inside a byte. The crate has no such form; it can
+come with a caller that needs it. A read of a word past a mask's words
+panics. A check there would cost 4 to 9 instructions a word in the loops
+of the kernels. A mask is the caller's argument, not the table's bytes,
+so the promise over any bytes does not cover it.
 
-The table gives a key no type. A table is made for a count of keys and
-a payload size, a `TableConfig`. Each key is a word of 8 bytes
-compared bit for bit, and the source of keys puts a value into that
-word. The caller keeps the kinds of its keys: Tessera's nodes keep
-them to read key columns and to make the items of a sort. A byte for
-each key, kept in the header but never read by the table, was refused:
-a field of the format that the table itself does not use. So the crate
-holds no name of a PostgreSQL type.
+The table gives a key no type. A table is made for a count of keys and a
+payload size, a `TableConfig`. Each key is a word of 8 bytes compared
+bit for bit, and the source of keys puts a value into that word. The
+caller keeps the types of its keys, which it needs to read its columns.
+A byte for each key, kept in the header but never read by the table, was
+refused: a field of the format that the table itself does not use. So
+the crate holds no name of a type.
 
 The crate builds for 64-bit targets only. Its arithmetic of offsets
 takes a `usize` of 64 bits: the bytes of the buckets, 4 for each of up
@@ -338,8 +326,8 @@ to 2^31 buckets, would wrap on a 32-bit target and pass the check of
 the index. Rather than check every such product, the crate refuses to
 build on another target, with an error that says why.
 
-A caller's loops call the crate's hot calls many times a batch.
-Tessera builds without link-time optimization, and then the compiler
+A caller's loops call the crate's hot calls many times a batch. A
+program may build without link-time optimization, and then the compiler
 inlines a function of another crate only when it is generic or marked
 `#[inline]`. The hot calls are generic or marked so, and a loop of the
 caller compiles as if the table were its own code. With link-time
@@ -360,11 +348,11 @@ documentation of
 [`HEADER_SIZE`](../../../crates/relhash/src/table/header.rs)
 draws the header field by field.
 
-Most fields of the header are written once, when the index is made,
-and never change. One field changes while the table is used: the count
-of the records linked into the buckets. It is there for two reasons:
-`Table::stats` reports it to the caller, for its own rules and for
-EXPLAIN in Tessera, and a walk down a chain uses it as its bound.
+Most fields of the header are written once, when the index is made, and
+never change. One field changes while the table is used: the count of
+the records linked into the buckets. It is there for two reasons:
+`Table::stats` reports it to the caller, for its own rules and reports,
+and a walk down a chain uses it as its bound.
 
 The bucket of a hash is its high bits. The low bits are left free on
 purpose. A caller whose table does not fit in memory splits its rows
@@ -387,10 +375,8 @@ another, all of the same size, and the mark grows by a record each time
 one is written. Only the chunk's one writer appends to it. The links of
 the table never leave its chunks: a bucket and the field next of a
 record name only records of the same table. A payload may name memory
-outside the table: Tessera keeps a string in chunks of its own, as
-[Values longer than a
-word](https://github.com/musivum/tessera/blob/main/openspec/specs/hash-table/design.md#values-longer-than-a-word)
-shows.
+outside the table: a caller may keep strings in chunks of its own, and
+in the payload the place of each.
 
 A record has a fixed size for the whole table: a short header, a slot
 for each key, then the payload. The documentation of
@@ -401,10 +387,10 @@ byte by byte. Why each piece is there:
   chain usually have different hashes, so most wrong records are
   skipped after one comparison of 32 bits.
 - **A slot of 8 bytes for every key.** A caller with narrower keys
-  widens them: Tessera widens an `int4` with its sign. An `int8` that
-  fits in an `int4` hashes like that `int4`, so a join of an `int4`
-  column with an `int8` column puts both into one table and compares
-  them slot by slot.
+  widens them, an `i32` with its sign. When the caller's hash of an
+  `i64` that fits in an `i32` is the hash of that `i32`, as with
+  `relkernels`, a join of an `i32` column with an `i64` column puts both
+  into one table and compares them slot by slot.
 - **The NULL bits.** A grouping puts NULL keys into a group of their
   own. A NULL key's slot holds 0, which its source of keys gives, and
   its bit in the record's header says that it is NULL, not the number
@@ -493,10 +479,10 @@ Reference 0 would be the first byte of chunk 0, which is the chunk's
 used mark and never a record. So 0 can mean "no record": an empty
 bucket, the end of a chain, a row without a match.
 
-PostgreSQL's own parallel hash join links its tuples by `dsa_pointer`,
-a number of 64 bits. With 32 bits a bucket and the link in every record
-take half the memory, and more of them fit in the cache. The price is
-the limit of 32 GiB of records in one table.
+A link of 64 bits, an address or a place in shared memory, was refused.
+With 32 bits a bucket and the link in every record take half the memory,
+and more of them fit in the cache. The price is the limit of 32 GiB of
+records in one table.
 
 ## Putting rows in: append, then link
 
@@ -582,10 +568,10 @@ record leaves it. The call returns the rows left.
 
 The keys are always compared, never the hash alone, because different
 keys can have equal hashes. Two cases make this certain, not only
-likely. An `int8` key has 64 bits and its hash 32, so many `int8` keys
-share each hash. And under the rule of a grouping a NULL key hashes
-like one particular number, so a NULL and that number share a hash and
-differ in the slot and the NULL bit.
+likely. An `i64` key has 64 bits and its hash 32, so many `i64` keys
+share each hash. And under the rule of a grouping a NULL key hashes like
+one particular number, so a NULL and that number share a hash and differ
+in the slot and the NULL bit.
 
 A key may have many records in a join. **`next_match`** moves each row
 of a lookup from its record to the next record of its chain with the
@@ -637,8 +623,8 @@ that fits them took up to 14 % more, so x86-64 gives none either.
 A hint lengthens the loops that give it and adds instructions wherever
 it is given, also where it saves nothing: it is an instruction in the
 loop, with the address it needs, and no form of it keeps the loop's
-length. The contract's rule "No cost to Tessera" once allowed no loop of
-Tessera to grow through the crate's API, so the hint that the Intel Mac
+length. The contract's rule "No cost to a host" once allowed no loop of
+a host to grow through the crate's API, so the hint that the Intel Mac
 measured could not be added, whatever it gained. It now allows the
 instructions of a prefetch hint, the hint and its address, on a table
 larger than a bound from which the counters show that the hint pays, a
@@ -652,14 +638,14 @@ every table, which costs the tables in the cache; no hint at all, which
 leaves a join's build side, mostly larger than the caches, without the
 gain that the Intel Mac showed.
 
-Two more ways to read are for records in no useful order. Tessera's
-sort keeps the rows it sorts as records of this format, in a table
-that is never linked, and gives them out in sorted order, which jumps
-from record to record across its chunks. It reads them with
-`gather_scattered` and `gather_words`, which first find and prefetch
-the records of 64 rows, then read them. For a join they would cost
-more than they save, since a probe has just read its records and they
-are in the cache.
+Two more ways to read are for records in no useful order. A sort may
+keep the rows it sorts as records of this format, in a table that is
+never linked, and gives them out in sorted order, which jumps from
+record to record across its chunks. It reads them with
+`gather_scattered` and `gather_words`, which first find and prefetch the
+records of 64 rows, then read them. For a join they would cost more than
+they save, since a probe has just read its records and they are in the
+cache.
 
 Every walk down a chain ends, even over damaged bytes. A walk takes at
 most as many steps as the table has records, so a chain that loops is
@@ -807,31 +793,31 @@ with `scan` and reads each record with a cursor. The items of a sort pay
 for this. They take their references from `scan` and their keys through
 the reading cursor. So each record is checked twice: by the scan, and by
 the cursor, which takes the reference apart and checks the chunk again.
-That is about ten instructions more a record, and a full sort in Tessera
-is about 5 percent slower. A top-N sort, which reads its records by
-reference anyway, pays nothing. The scan could hand out each record with
-its reference, checked once, but then it would be the walk over records
-that the crate does not keep. A grouping by a generic aggregate, such as
-`max` of a text, pays the same way: the pointers to its payloads check
-each reference again, about 25 instructions a row and 5 percent of its
-time. The call that finds or inserts a row's record could hand out the
-payload too, but that would change the C API for one loop. Making the
-crate's inner access public and `unsafe` was refused: all of it would
-then be part of what must be proven.
+That is about ten instructions more a record, and a full sort was
+measured about 5 percent slower for it. A top-N sort, which reads its
+records by reference anyway, pays nothing. The scan could hand out each
+record with its reference, checked once, but then it would be the walk
+over records that the crate does not keep. A grouping by a generic
+aggregate, such as `max` of a text, pays the same way: the pointers to
+its payloads check each reference again, about 25 instructions a row and
+5 percent of its time. The call that finds or inserts a row's record
+could hand out the payload too, but that would change the crate's API
+for one loop. Making the crate's inner access public and `unsafe` was
+refused: all of it would then be part of what must be proven.
 
 ## The owning table
 
-An `OwnedTable` allocates its own index and chunks. It adds a chunk
-when the last one is full, and makes a larger index when its records
-reach half the buckets. It is the one way to use the crate without
-`unsafe` code, so the README's example uses it, and the crate's tests
-and benchmarks build their tables with it. Allocating is its job, so
+An `OwnedTable` allocates its own index and chunks. It adds a chunk when
+the last one is full, and the call that finds or inserts makes a larger
+index when the records reach half the buckets. It is the one way to use
+the crate without `unsafe` code, so the README's example uses it, and
+the crate's tests build their tables with it. Allocating is its job, so
 it stands outside the promise that a call takes no memory, behind the
-feature `alloc`, on by default. A build without the feature has
-nothing that allocates. Tessera's nodes never use it: their memory is
-PostgreSQL's. Moving it into the tests was refused, since a caller
-from outside would then have only the `unsafe` way in; so was dropping
-it, which would make every test and benchmark manage raw memory.
+feature `alloc`, on by default. A build without the feature has nothing
+that allocates. An engine that counts its memory has no use for it.
+Moving it into the tests was refused, since a caller from outside would
+then have only the `unsafe` way in; so was dropping it, which would make
+every test and benchmark manage raw memory.
 
 It keeps nothing between its calls that another call could leave
 wrong. An insertion links what it appended, from the used mark of the
@@ -859,12 +845,11 @@ own. What they may do at the same time:
 - **Probe** at once, once the linking is over.
 - Not the calls of one writer: they assume that nothing else happens.
 
-The caller keeps these apart. Tessera uses PostgreSQL's barrier: every
+The caller keeps these apart, with a barrier of its own: every
 participant appends, all wait, one makes the index, all wait, every
-participant links, all wait, and then all probe. [A shared
-build](https://github.com/musivum/tessera/blob/main/openspec/specs/hash-table/design.md#a-shared-build)
-in the design of
-`hash-table` explains these steps.
+participant links, all wait, and then all probe. The crate `relspill`
+keeps the order of these steps, and of those that a build that spills
+adds between them, in its module `phases`.
 
 Only two places of the table are changed by several processes, and
 both are changed by atomic operations: the count of records in the
@@ -916,25 +901,22 @@ probe takes a sound chain for a loop. The model makes that mistake
 itself, holding the link's addition back until the record is in its
 bucket, so that the table's code keeps one order only.
 
-A caller models its own steps with loom too: Tessera models the steps
-of its shared build and of its spill over the table's own code. For
-such models the crate gives a model table, only when it is built with
-`--cfg loom`: append, size, link and probe over loom's atomics. A
-normal build has no such API. A stand-in table in the caller's models
-was refused: they would lose the negative test in which linking before
-the index exists breaks the table.
+A caller models its own steps with loom too: `relspill` models the steps
+of a shared build and of its spill over the table's own code. For such
+models the crate gives a model table, only when it is built with `--cfg
+loom`: append, size, link and probe over loom's atomics. A normal build
+has no such API. A stand-in table in the caller's models was refused:
+they would lose the negative test in which linking before the index
+exists breaks the table.
 
 ## Partitions: a table that spills
 
 A caller is given a limit of memory, and its table may pass it. The
 caller then keeps the records in **partitions**, writes whole chunks of
 some of them to disk, and reads them back once its input is done. When
-it spills, and how it writes a chunk, is the caller's: Tessera's nodes
-do it as [Partitions: a table that
-spills](https://github.com/musivum/tessera/blob/main/openspec/specs/hash-table/design.md#partitions-a-table-that-spills)
-in the
-design of `hash-table` tells. The crate sorts the records into
-partitions.
+it spills, and how it writes a chunk, is the caller's; the crate
+`relspill` decides both for a caller that wants it. This crate sorts the
+records into partitions.
 
 The partition of a record is taken from the low bits of its hash: with
 4 partitions, the two lowest bits. A partition read back that is still
@@ -962,17 +944,15 @@ of them would fall into a few buckets.
 A split is not limited to two levels. Each split makes a **level**: its
 partitions take the bits just above those of the level it splits, at a
 larger shift. A level has at most 65536 partitions, `MAX_PARTITIONS`;
-Tessera's nodes make 4 to 1024, so a level takes 2 to 10 bits. A
-partition of any level splits again when it is still too large, as long
-as bits of the hash are left, so the levels can go on to the length of
-the hash. Each level divides a partition's records among its
-partitions, so a few levels are enough even for a table far larger
-than the memory. What no split helps is many rows of one key: they
-share the whole hash, and every level puts them in one partition. [A
-partition too large for
-memory](https://github.com/musivum/tessera/blob/main/openspec/specs/hash-table/design.md#a-partition-too-large-for-memory)
-in
-the design of `hash-table` says what Tessera's nodes do then.
+one of 4 to 1024, for example, takes 2 to 10 bits. A partition of any
+level can split again as long as bits of the hash are left, so the
+levels can go on to the length of the hash. When one splits is the
+caller's to decide; `relspill` has a rule for it. Each level divides a
+partition's records among its partitions, so a few levels are enough
+even for a table far larger than the memory. What no split helps is many
+rows of one key: they share the whole hash, and every level puts them in
+one partition. The caller needs another way for it: a join can work
+through such a partition in pieces.
 
 A partition is a list of chunks. Each call that works by partition
 takes a `Partitions`: the shift of its level, and one chunk number for
@@ -1081,11 +1061,7 @@ bound are in the documentation of
 [`bloom::words_for`](../../../crates/relhash/src/table/bloom.rs).
 
 A filter is filled in three ways, for three kinds of table. Whether a
-filter is worth its cost is the caller's to decide: Tessera's join
-decides by its own rows, as [The Bloom filter of the
-keys](https://github.com/musivum/tessera/blob/main/openspec/specs/hash-table/design.md#the-bloom-filter-of-the-keys)
-in the
-design of `hash-table` tells.
+filter is worth its cost is the caller's to decide.
 
 - **A table of one process.** Once the appends are done, `Table::bloom`
   clears a filter and sets the bits of every record of the chunks,
@@ -1138,16 +1114,15 @@ them as atomic words.
 ## The filters of counts
 
 A grouping that keeps only its n largest groups by count, as under
-`ORDER BY count(*) DESC LIMIT n`, need not make a group for every key:
-a key with fewer rows than the n-th group can never be returned. A
-first pass over the rows can learn which keys may have many rows
-without a table, by adding each row's hash to a filter; a second pass
-then asks the filter of each row's hash and drops the rows of the keys
-below a floor. The module
+`ORDER BY count(*) DESC LIMIT n`, need not make a group for every key: a
+key with fewer rows than the n-th group can never be returned. A first
+pass over the rows can learn which keys may have many rows without a
+table, by adding each row's hash to a filter; a second pass then asks
+the filter of each row's hash and drops the rows of the keys below a
+floor. The module
 [`counts`](../../../crates/relhash/src/table/counts.rs) keeps two such
 filters over memory the caller gives; its documentation holds their
-layout, their sizes, the most each counts and their rules. Tessera's
-aggregation takes them as the design of `aggregate` tells.
+layout, their sizes, the most each counts and their rules.
 
 Both filters can overstate a count but never understate it: other
 hashes that fall on the same places only add, never take away. So a
@@ -1181,17 +1156,18 @@ A hash added twice is always marked, as bits are never cleared. A
 hash of one row is marked only where other hashes set its bits first,
 one or two in a hundred at the bits a key the module's sizing gives.
 
-A row touches one block of the filter of counters, one line of 64
-bytes, and one unit of the filter of keys met twice, two such lines,
-the second read only where the first holds both bits. A batch's places
-are asked of memory first, as the table's probes ask for their
-buckets, a line a row; a filter past the caches costs a miss a row
-otherwise. On one core of an M5 Pro an add takes 31 cycles a row and a
-probe 30 over a filter of keys met twice of 512 MB, and 12 each over
-32 MB of counters; the asks save some 30 per cent of each. The hash is
-mixed by the finalizer of SplitMix64 before it picks a place, so that
-a caller's hash whose high bits follow its own buckets does not crowd
-a block.
+A row touches one block of the filter of counters, one line of 64 bytes,
+and one unit of the filter of keys met twice, two such lines. An
+addition reads the second only where the first holds both bits; a probe
+reads the second, and then the first where the second does not hold
+both. A batch's places are asked of memory first, as the table's probes
+ask for their buckets, a line a row; a filter past the caches costs a
+miss a row otherwise. On one core of an M5 Pro an add takes 31 cycles a
+row and a probe 30 over a filter of keys met twice of 512 MB, and 12
+each over 32 MB of counters; the asks save some 30 per cent of each. The
+hash is mixed by the finalizer of SplitMix64 before it picks a place, so
+that a caller's hash whose high bits follow its own buckets does not
+crowd a block.
 
 - **Refused: the filters in the C of the caller.** The crate holds the
   proofs and the model tests of its other filter, and the proofs of
@@ -1283,10 +1259,9 @@ bytes. With the rule in a byte of its own beside seven bytes of numbers,
 the walk down a key's records spent a load a row on the address of the
 result, so that form was refused. A compile-time assertion keeps the
 error at 8 bytes. It allocates nothing and holds no text: it writes its
-message only when it is printed, and Tessera passes that message on to
-PostgreSQL. The rules are listed once, in a macro that writes both the
-enum and the table that turns a number back into its rule, so no
-`unsafe` is needed.
+message only when it is printed. The rules are listed once, in a macro
+that writes both the enum and the table that turns a number back into
+its rule, so no `unsafe` is needed.
 
 Two more forms were refused. A text, as `anyhow` gives, allocates, and
 a test could only look for words in it. And an error type of the source
@@ -1319,10 +1294,12 @@ What a call leaves after an error depends on where it stopped.
 
 A call reads the index and the chunks, and what it reads may be
 anything: the caller may hand over bytes that are not a table, or a
-table that a bug damaged. The crate promises an error for such bytes,
-never a crash and never a call that does not end, as [Any bytes, a
-bounded call](spec.md#requirement-any-bytes-a-bounded-call) says. The
-README states the promise whole, with what the caller promises in turn
+table that a bug damaged. The crate promises never a crash and never a
+call that does not end, and an error where its checks see the damage: a
+wrong key, or a reference to another whole record, looks sound and gives
+a wrong answer. So say [Any bytes, a bounded
+call](spec.md#requirement-any-bytes-a-bounded-call) and the README,
+which states the promise whole, with what the caller promises in turn
 when it makes a handle over its memory: blocks of the lengths given,
 aligned to 8 and initialized; no two of them overlapping; and no other
 process or thread writing the table while the call runs.
@@ -1557,24 +1534,19 @@ a change on a branch that is never merged and counts the parts and the
 interfaces it touched.
 
 - **A prefetch hint for x86-64.** One module of the crate, the vertical
-  probe's; no interface; no code of Tessera. As the forecast says.
+  probe's; no interface; no code of a host. As the forecast says.
 - **Keys of more kinds**, a text of at most 16 bytes kept whole. No
   module of the crate, which keeps keys as slots of 64 bits: a key of
-  two slots is two keys to it. One interface of Tessera, the kinds of
-  the C API's keys, and the C API's source of keys. The nodes read a
-  key's kind in 47 places of 12 files and 5 headers, among them both
-  planners and the hashing, filters, pruning and spill of the
-  aggregation and the join, which a new kind would reach: past the
-  forecast, which named no node. The nodes now take a key's kind from
-  one header, `nodes/key_kind.h`, which a new kind reaches alone.
+  two slots is two keys to it. In a host it reaches every place that
+  asks for a key's type, so a host keeps that in one place.
 - **Removing records**, a record taken out of its chain and its place
   freed. Six modules of the crate: the record, the calls of one writer
-  and the API, where the removal lies, and the walks of a batch's
-  split, of the filter's fill and of the marks, which each check the
-  places of a chunk themselves. Three interfaces: the crate's API, the
-  format of a record, whose size field gains a flag, and the C API. No
-  node, as none removes yet: past the forecast, which named the calls of
-  one writer and the chunks alone. Every walk over a chunk now takes one
+  and the API, where the removal lies, and the walks of a batch's split,
+  of the filter's fill and of the marks, which each check the places of
+  a chunk themselves. Two interfaces here, which a host's binding of the
+  crate follows: the crate's API and the format of a record, whose size
+  field gains a flag: past the forecast, which named the calls of one
+  writer and the chunks alone. Every walk over a chunk now takes one
   check of its places, `record_at`, which a free place would reach
   alone; the link of the records just appended keeps its own, and meets
   no free place, since a removal frees a linked record.
@@ -1582,18 +1554,16 @@ interfaces it touched.
 ## What we decided not to do
 
 - **One block that grows.** The first form of the table kept the header,
-  the buckets and the records in one block. To grow, a node in one
-  process moved it with `repalloc`, and a shared table was copied into a
-  larger block. Under a low estimate the whole table was copied, with
-  the old and the new block held at once. Chunks that never move removed
-  the copy.
-- **Growing a shared table while it is built.** PostgreSQL's own
-  parallel hash join does this: when the buckets are too few, all
-  processes stop at a barrier, the array of buckets doubles, and every
-  tuple is moved to its new bucket, perhaps several times. Tessera's
-  join appends first and counts, and makes the index once, of the right
-  size.
-- **References of 64 bits**, such as `dsa_pointer`: see "References".
+  the buckets and the records in one block. To grow, its caller moved it
+  into a larger block. Under a low estimate the whole table was copied,
+  with the old and the new block held at once. Chunks that never move
+  removed the copy.
+- **Growing a shared table while it is built.** Some parallel hash joins
+  do this: when the buckets are too few, all processes stop at a
+  barrier, the array of buckets doubles, and every tuple is moved to its
+  new bucket, perhaps several times. Here the participants append first
+  and count, and one of them makes the index once, of the right size.
+- **References of 64 bits**: see "References".
 - **A filter in each bucket.** A bucket of 64 bits held the head and a
   few bits of the hashes of its chain, so that a lookup could skip a
   chain without the key. It made a miss in a full bucket about twice as
@@ -1629,15 +1599,6 @@ interfaces it touched.
 - **`no_std`.** A call allocates nothing, so the crate could do without
   Rust's standard library, but nobody needs that now. The feature
   `alloc` only leaves the owning table out.
-
-## Where the crate comes from
-
-The crate was made in Tessera, batch execution for PostgreSQL
-(https://github.com/musivum/tessera), by its commit `a95b098c`, from
-code of Tessera's crates `tessera-kernels` and `tessera-core`. This
-repository keeps the crate's history from that commit on, with the
-hashes of Tessera's commits that its messages cite; what came before
-stays in Tessera's history.
 
 ## Files
 
@@ -1750,21 +1711,7 @@ stays in Tessera's history.
   places, partitions and steps. CI runs each for a minute on a pull
   request and for twenty minutes every night
   (`.github/workflows/fuzz.yml`), and for longer when started by hand.
-- In Tessera's repository, `crates/tessera-capi/tests/table.rs` and
-  `test/sql/table.sql`: the calls through Tessera's C API.
-- `crates/relhash/src/table/tests/counts.rs`: the mix and the places
-  of a hash against the documented layout, estimates never below the
-  adds, probes under each floor, keys of one row marked rarely, sizes
-  and wrong sizes; the proofs of the filters of counts in `proofs.rs`;
-  in Tessera's repository, `crates/tessera-capi/tests/counts.rs`: their
-  C entry points against
-  the crate's calls.
-- The benchmark `count_filters` of Tessera's `tessera-bench` counts the
-  add and
-  the probe a row of each filter at the sizes of three ClickBench
-  queries, beside a reference that adds row by row without asking for
-  the blocks first.
-- The benchmarks `table_int32` and `table_large` of Tessera's
-  `tessera-bench`
-  count the instructions and cycles of append, probe and find-or-insert;
-  `table_large` also those of the Bloom filter's check.
+- `crates/relhash/src/table/tests/counts.rs`: the mix and the places of
+  a hash against the documented layout, estimates never below the adds,
+  probes under each floor, keys of one row marked rarely, sizes and
+  wrong sizes; the proofs of the filters of counts in `proofs.rs`.
