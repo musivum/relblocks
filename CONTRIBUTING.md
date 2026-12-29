@@ -37,10 +37,8 @@ git ignores. CI checks the specs with the version of OpenSpec named in
 5. [openspec/roadmap.md](openspec/roadmap.md): work not done yet, and
    findings that wait for a decision.
 
-The crates were made in Tessera's repository, and git keeps that
-history here. Commits before the one that made this repository a
-workspace of its own build only in Tessera's workspace, and the hashes
-their messages cite are Tessera's.
+Old commits build only in the repository the crates come from: see
+"History" in the [README](README.md).
 
 Where a spec and another text disagree, the spec is right. Where a
 spec and the code or a test disagree, do not choose silently: see
@@ -127,7 +125,7 @@ Each crate has a version of its own in its manifest, and follows
 - After 1.0, a break raises the first number, a new feature the second,
   and a fix the third.
 - A higher least Rust version is not a break.
-- 1.0 comes once users outside Tessera rely on a crate's API, and the
+- 1.0 comes once projects of other people rely on a crate's API, and the
   maintainer decides to hold it.
 
 `relhash`'s types are in the API of the other two, and a type of one
@@ -136,11 +134,11 @@ is a break of both: they are released with it, each with its second
 number raised. A crate that starts to use a new item of `relhash`
 raises the lowest version of `relhash` its manifest names.
 
-A layout that a crate's documentation publishes, such as the words of
-a spill's state, the size of a record or the offsets of a block, may
-be mirrored by a host in its own code, as Tessera's C headers do. A
-change of such a layout is a break, as a change of the API is. The
-checks of the API do not see the value of a constant, so the
+A layout that a crate's documentation publishes, such as the words of a
+spill's state, the size of a record or the offsets of a block, may be
+mirrored by a host, a program that uses the crate, in its own code, such
+as a C header. A change of such a layout is a break, as a change of the
+API is. The checks of the API do not see the value of a constant, so the
 changelog and the review say it.
 
 Each crate keeps a `CHANGELOG.md` by hand, in the sections Added,
@@ -178,36 +176,69 @@ maintainers may push, move or delete a tag `*-v*`, and the environment
 admits only such tags. The trusted publisher of each crate on
 crates.io names this repository, `release.yml` and `release`.
 
-## Working with Tessera
+## Independent of any database
+
+The crates are parts for any executor that works in batches, so neither
+the code nor its texts lean on one database:
+
+- A crate takes words of bytes and primitive types of Rust. Its
+  documentation names the types so, `i32` and not `int4` or `integer`,
+  and says which types it supports. What a word means is the caller's.
+  A public name that already has a database's word in it, such as
+  `int4_to_int8`, stays until a break.
+- Where databases differ, such as in the rounding of a decimal, a kernel
+  follows one of them, and its text states the rule and names the
+  database.
+- A text does not tell how one host uses the crate: a design explains a
+  choice by what any host needs.
+
+## A change with its host
 
 A change of a crate alone is a pull request here, released when a user
-needs it. A change that needs a crate and its caller in Tessera, such
-as a kernel and the node that calls it, is made so:
+needs it. A change that needs a crate and a host, a program that uses it,
+such as a kernel and its caller, is made so:
 
 1. A branch here holds the crate's half.
-2. A branch of Tessera builds over it by a `[patch.crates-io]` of the
-   crates, a path on the machine, or this repository by git at the
-   branch's commit for Tessera's CI. Cargo reads a patch only at the
-   root of a workspace, so the patch goes into the `Cargo.toml` of
-   every workspace of Tessera whose lock holds a crate of this
-   repository: the root's, and that of the fuzz crate of
-   `tessera-parquet`, which is a workspace of its own. In each, the
-   lock is updated for those crates, and `cargo metadata --locked`
-   shows where each comes from. For a break, Tessera's branch names the new
-   version in its manifests first: a patch of a version the manifest
-   does not accept goes unused, and Cargo only warns of it. The patch
-   is never merged.
+2. A branch of the host builds over it by a `[patch.crates-io]`, with a
+   path on the machine, or this repository by git at the branch's
+   commit. Cargo reads a patch only at the root of a workspace, so it
+   goes into the manifest of every workspace of the host that uses the
+   crate. In each, `cargo update -p <crate>` moves the lock, and `cargo
+   metadata --locked` shows where the crate comes from. For a break, the
+   host's manifests name the new version first: Cargo only warns of a
+   patch whose version they do not accept. The patch is never merged.
 3. The crate's half is reviewed, merged and released.
-4. Tessera's branch drops the patch from every workspace, takes the
-   release by `cargo update -p <crate>` in each, and is merged against
-   it.
+4. The host drops the patch from every workspace, takes the release by
+   `cargo update -p <crate>` in each, and is tested against it before its
+   half is merged.
 
 ```toml
 [patch.crates-io]
 relhash = { path = "../relblocks/crates/relhash" }
-relspill = { path = "../relblocks/crates/relspill" }
-relkernels = { path = "../relblocks/crates/relkernels" }
 ```
+
+## The machine code of a host
+
+The hot calls of the crates are compiled into the loops of a host, so
+whether a change slows them is seen in the host's machine code, not
+here. The contracts ask for this review. It compares the host's hot
+loops, built from one revision of the host over two checkouts of this
+repository, one at the change's base and one at the change, and lists
+every loop that became longer.
+
+The host with a tool for this is Tessera. In a checkout of it:
+
+```sh
+tessera-bench --base <rev> --candidate <rev> --disasm \
+  --base-relblocks <the base> --candidate-relblocks <the change>
+```
+
+`<rev>` is one revision of Tessera for both sides, and the two checkouts
+hold the same version of each crate: a release raises a version in a
+commit of its own, after the comparison. Run it once without
+`--bench`; once with `--bench` for each program that this run skips; and
+once with `--module kernels`, and for `relspill` with `--module nodes`
+too.
 
 ## Documents and commits
 

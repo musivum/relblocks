@@ -1,7 +1,3 @@
-The code waits until Tessera takes the crates from crates.io: before
-that, this repository changes the code of a crate only by what comes
-from Tessera, and `tessera-bench` cannot compare two checkouts of it.
-
 ## 1. The scan in pieces
 
 - [ ] 1.1 `relhash`: `TableMut::scan_piece` as the design says, and
@@ -17,9 +13,9 @@ from Tessera, and `tessera-bench` cannot compare two checkouts of it.
       the last chunk at a later place, and an error in a later chunk,
       which leaves the caller's cursor as it was. Check: `cargo test
       --locked -p relhash`; CI's diff of
-      `openspec/specs/relhash/public-api.txt`; the review of the rule
-      "No cost to Tessera" of `relhash`'s contract, all its runs, with
-      its list of every loop longer than the base's
+      `openspec/specs/relhash/public-api.txt`; the review that
+      `relhash`'s contract asks of a host's machine code, all its runs,
+      with its list of every loop longer than the base's
 - [ ] 1.2 `relhash`: the scan's proof against the model of a scan, and
       of its most pieces, with a cover for a chunk without records, a
       full output and the end; the scenario "A scan in pieces gives the

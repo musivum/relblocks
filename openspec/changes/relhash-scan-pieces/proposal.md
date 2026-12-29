@@ -4,21 +4,21 @@
 
 A host that runs a long call of `relhash` cannot cancel it in the
 middle: a regrowth of a table of 2 GB took 1.5 s in one call, and a
-cancel waited for all of it. Tessera's change `bounded-rust-calls`
-split the long passes of the crate into pieces: the regrowth, the
-clearing of a key, and the filling and the shared build of a Bloom
-filter now each have a resumable form over a cursor of the caller's. A
-piece checks the headers of at most 4,096 chunks or takes at most 4,096
-records of one chunk; only the clearing of a new index or of a filter
-is one piece whatever its size. That code is in the crate, but the
-requirement that promises it was written only in the change's delta in
-Tessera, which the move of the crate to this repository left there.
+cancel waited for all of it. A host whose queries share a thread, each
+giving the thread up between two calls, has the same need: a long call
+holds up the others. So the long passes of the crate are split into
+pieces: the regrowth, the clearing of a key, and the filling and the
+shared build of a Bloom filter each have a resumable form over a cursor
+of the caller's. A piece checks the headers of at most 4,096 chunks or
+takes at most 4,096 records of one chunk; only the clearing of a new
+index or of a filter is one piece whatever its size. That code is in the
+crate, but its spec does not promise it.
 
-One piece is still missing. Tessera's sort writes an item for every
-record through a scan of the table, and its sort in pieces needs a scan
-that stops at the end of a chunk: today's scan stops only when its
-output is full or the table ends, so a piece of it can cross any number
-of empty chunks.
+One piece is still missing. A host that sorts the records of a table, or
+returns the groups of one, reads every record through a scan of the
+table, and to do it in pieces it needs a scan that stops at the end of a
+chunk: today's scan stops only when its output is full or the table
+ends, so a call of it can cross any number of empty chunks.
 
 This change takes up the requirement and the missing scan here, where
 the crate is. It takes up no entry of `openspec/roadmap.md`.
@@ -57,11 +57,10 @@ None.
 
 - Code: `crates/relhash/src/table/` (the scan, its proof, the tests),
   the overview in `crates/relhash/src/lib.rs`, `crates/relhash/fuzz/`,
-  and `openspec/specs/relhash/public-api.txt`. None of it is written
-  before Tessera takes the crates from crates.io.
+  and `openspec/specs/relhash/public-api.txt`.
 - The public API of `relhash` grows by one call. That breaks no user, so
   the next version raises the third number. Its release is a pull
   request of its own after the close, which writes the call under
   "Added" in the crate's changelog.
-- Tessera's `bounded-rust-calls` keeps the sort in pieces and its C
-  part. Its sort waits for a release of `relhash` that holds the scan.
+- A host that sorts or returns records in pieces waits for a release of
+  `relhash` that holds the scan.
