@@ -2,15 +2,16 @@
 
 `relkernels` holds the kernels, the functions over a batch of rows kept
 by columns, that more than one SQL engine can use. These rules keep it
-free of the engine it came from and as fast as it was there. Each rule
-says what must not happen and why; how the code is laid out is left to
-the work.
+free of any one engine, and keep a change of it from slowing the engines
+that use it. Each rule says what must not happen and why; how the code
+is laid out is left to the work.
 
 ## Rules
 
-### Free of Tessera
-The crate builds without PostgreSQL and without any crate of Tessera but
-`relhash`, so that another engine can take it as it is.
+### Free of any host
+The crate builds without any database and without any crate of a program
+that uses it, and of the crates of this repository it takes `relhash`
+alone, so that any engine can take it as it is.
 - **Checked by:** `.github/workflows/ci.yml::cargo publish --dry-run
   --locked -p relhash -p relkernels`; `.github/workflows/ci.yml::echo
   relhash | diff -u - target/relkernels-deps.txt`
@@ -39,18 +40,16 @@ callers rely on stays small.
 - **Checked by:** `.github/workflows/ci.yml::diff -u
   openspec/specs/relkernels/public-api.txt target/public-api.txt`
 
-### No cost to Tessera
-A hot loop of Tessera compiles no longer through the crate than before
-the change, but where counters show that it loses nothing, so that
-sharing the code costs its first user nothing.
-- **Checked by:** agent review — in a checkout of Tessera, run
-  `tessera-bench --base <rev> --candidate <rev> --disasm`, where
-  `<rev>` is one revision of Tessera for both sides, `--base-relblocks`
-  names a checkout of this repository at the change's base and
-  `--candidate-relblocks` one at the change. Run it once without
-  `--bench`, once with `--bench` for each program that a run without
-  it skips, and once with `--module kernels`. List every loop longer
-  than the base's, each with its reason and the runs of the counters
+### No cost to a host
+A hot loop of a host, an engine that uses the crate, compiles no longer
+through the crate than before the change, but where counters show that it
+loses nothing, so that sharing the code costs a host nothing.
+- **Checked by:** agent review — compare the hot loops of the host that
+  "The machine code of a host" in `CONTRIBUTING.md` names, built over
+  the change's base and over the change, in every benchmark program of
+  it and every module of it that links the crate, by the procedure
+  there. List every loop longer than the base's, each with its reason
+  and the runs of the counters
 
 ## Forecast
 
@@ -59,11 +58,11 @@ Values packed or encoded in a new way, such as Arrow's arrays, touch the
 caller's implementation of the crate's traits: no kernel.
 
 ### An error without memory
-An error of one word in place of `anyhow` touches every public call of
-the crate, the readers of `tessera-capi`, and the classes of errors of
-`tessera-kernels`: no loop of a kernel, and no status of the C API.
+An error of one word in place of `anyhow` touches every public call that
+returns an error, the traits by which a host gives its columns, and in a
+host those readers and the classes of its errors: no loop of a kernel.
 
 ### Floats for another engine
-Kernels of floats that two engines share touch a new module of the crate
-and `float` of `tessera-kernels`, which keeps PostgreSQL's errors: no
-other kernel, and no trait.
+Kernels of floats that two engines share touch a new module of the crate,
+and in a host the functions of floats that keep its errors: no other
+kernel, and no trait.
