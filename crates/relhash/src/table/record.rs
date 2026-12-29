@@ -614,8 +614,8 @@ impl<'r, R: Region> Access<'r, R> {
     }
 }
 
-/// The most columns a payload holds: PostgreSQL's most attributes of a
-/// tuple, with room to spare.
+/// The most columns a payload holds, more than the widest row of the
+/// usual databases.
 pub const MAX_PAYLOAD_COLUMNS: usize = 2048;
 
 /// The words of NULL bits in the payload of `columns` columns: column `c`

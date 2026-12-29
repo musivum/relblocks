@@ -1,4 +1,4 @@
-//! Division by a scalar int8 divisor through multiplication.
+//! Division by a scalar i64 divisor through multiplication.
 //!
 //! The int32 divisor's construction with every width doubled: a divisor of
 //! magnitude at least two becomes a multiplier and a shift (Granlund and
@@ -95,7 +95,7 @@ mod tests {
 
     use super::Divisor;
 
-    /// Divisors of every shape: small, around powers of two, past the int4
+    /// Divisors of every shape: small, around powers of two, past the i32
     /// range, large, and of both signs.
     fn divisors() -> Vec<i64> {
         let mut divisors: Vec<i64> = (2..=64).collect();

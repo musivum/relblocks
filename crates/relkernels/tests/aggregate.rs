@@ -33,13 +33,13 @@ impl<T: Copy> ColumnReader for RowsOnly<'_, T> {
     }
 }
 
-/// One width under test, int4 or int8, and its kernels.
+/// One width under test, i32 or i64, and its kernels.
 trait Lane: Int + Ord + From<i32> {
     /// The type in failure messages.
     const NAME: &'static str;
     const MIN: Self;
-    /// Whether the width has a sum kernel: int4 sums into int8, int8 sums
-    /// into numeric elsewhere.
+    /// Whether the width has a sum kernel: i32 sums into i64, i64 sums
+    /// into a decimal elsewhere.
     const SUMS: bool;
     /// A value as the sum adds it.
     fn widen(self) -> i64;

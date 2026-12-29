@@ -5,7 +5,7 @@
 //! has it, chosen at run time so that one build serves every x86-64
 //! processor. Under Miri no set runs, and callers fall back to the row
 //! paths. Instructions always drop with vectors, so a kernel here is kept
-//! on its cycle gain (see the benchmark guide): an operation opens on a
+//! on its cycle gain, not its instructions: an operation opens on a
 //! set where its counters gain there, and one that does not gain keeps a
 //! hook that asks for [`Neon`], so that x86-64 reads it row by row. The
 //! module is allowed `unsafe`, for vector loads from borrowed arrays and
@@ -23,8 +23,8 @@
 //! feature-carrying code.
 //!
 //! The kernels came onto the primitives from NEON code of their own, and
-//! the machine code of AArch64 was compared at every move (`tessera-bench
-//! --disasm --target aarch64-apple-darwin`); where it changed, the
+//! the machine code of a host's loops on AArch64 was compared at every
+//! move; where it changed, the
 //! counters of an Apple M5 Pro showed no loss. Refused: an implementation
 //! for each set, which would write every kernel and every later class of
 //! lanes twice; primitives compiled for their set, `unsafe` methods with
@@ -52,7 +52,7 @@ mod avx2;
 #[cfg(all(target_arch = "aarch64", not(miri)))]
 mod neon;
 
-/// The primitives of a vector set, over the lanes of int4 and of int8
+/// The primitives of a vector set, over the lanes of i32 and of i64
 /// values, that the kernels of this module are written over once. A value
 /// of the type is the token of its set, so a primitive may use the set's
 /// instructions.
@@ -70,18 +70,18 @@ mod neon;
 /// carries NEON, marks its primitives `#[inline]`, as the intrinsics they
 /// wrap are; one chosen at run time marks them `#[inline(always)]`.
 ///
-/// A word of 64 rows is `64 / LANES` groups of int4 lanes, or `64 /
-/// LANES64` vectors of int8 lanes, in the order of its rows. A set gives
+/// A word of 64 rows is `64 / LANES` groups of i32 lanes, or `64 /
+/// LANES64` vectors of i64 lanes, in the order of its rows. A set gives
 /// each operation its own best sequence: the comparisons that are not its
-/// own are made of [`Vectors::eq`] and [`Vectors::gt`], or of their int8
+/// own are made of [`Vectors::eq`] and [`Vectors::gt`], or of their i64
 /// forms, by swapping the operands and inverting.
 pub(crate) trait Vectors: Token + 'static {
-    /// The int4 lanes of one group.
+    /// The i32 lanes of one group.
     type I32: Copy;
-    /// The lane masks of a comparison of int4 lanes: all ones where it
+    /// The lane masks of a comparison of i32 lanes: all ones where it
     /// holds, zero elsewhere.
     type M32: Copy;
-    /// The int4 lanes of a vector.
+    /// The i32 lanes of a vector.
     const LANES: usize;
 
     /// The lanes of group `group` of a dense block.
@@ -92,7 +92,7 @@ pub(crate) trait Vectors: Token + 'static {
     unsafe fn load(self, values: &[i32; 64], group: usize) -> Self::I32;
 
     /// The lanes of group `group` of a Datum block: the low half of each
-    /// Datum, as `DatumGetInt32` reads it.
+    /// word, whatever its high half holds.
     ///
     /// # Safety
     ///
@@ -237,18 +237,18 @@ pub(crate) trait Vectors: Token + 'static {
     /// The greatest of the lanes of `lanes`.
     fn max_across(self, lanes: Self::I32) -> i32;
 
-    /// `acc` with the int4 lanes of `lanes`, widened, added into its int8
+    /// `acc` with the i32 lanes of `lanes`, widened, added into its i64
     /// lanes, in pairs on NEON: a sum over every lane of a word takes the
     /// sum across the lanes of the accumulators.
     fn widen_add(self, acc: Self::I64, lanes: Self::I32) -> Self::I64;
 
-    /// The int4 lanes of `lanes` sign-extended into two vectors of int8
+    /// The i32 lanes of `lanes` sign-extended into two vectors of i64
     /// lanes: the lower half of the lanes, then the upper.
     fn widen64(self, lanes: Self::I32) -> (Self::I64, Self::I64);
 
-    /// The int8 lanes of `lower`, then of `upper`, split into their low 32
-    /// bits and their high 32 bits: two vectors of int4 lanes, each in the
-    /// order of the int8 lanes.
+    /// The i64 lanes of `lower`, then of `upper`, split into their low 32
+    /// bits and their high 32 bits: two vectors of i32 lanes, each in the
+    /// order of the i64 lanes.
     fn halves(self, lower: Self::I64, upper: Self::I64) -> (Self::I32, Self::I32);
 
     /// The selected rows of a Datum block whose flag is false, counted:
@@ -270,138 +270,138 @@ pub(crate) trait Vectors: Token + 'static {
     /// from 1 to 31.
     fn sar<const N: i32>(self, lanes: Self::I32) -> Self::I32;
 
-    /// The int8 lanes of one vector.
+    /// The i64 lanes of one vector.
     type I64: Copy;
-    /// The lane masks of a comparison of int8 lanes.
+    /// The lane masks of a comparison of i64 lanes.
     type M64: Copy;
-    /// The int8 lanes of a vector.
+    /// The i64 lanes of a vector.
     const LANES64: usize;
 
-    /// The lanes of vector `index` of a dense int8 block.
+    /// The lanes of vector `index` of a dense i64 block.
     ///
     /// # Safety
     ///
     /// `index` must be below `64 / LANES64`.
     unsafe fn load64(self, values: &[i64; 64], index: usize) -> Self::I64;
 
-    /// The lanes of vector `index` of a Datum block of int8 values: a
-    /// Datum holds an int8 whole, as `DatumGetInt64` reads it.
+    /// The lanes of vector `index` of a Datum block of i64 values: a
+    /// word holds an i64 whole.
     ///
     /// # Safety
     ///
     /// `index` must be below `64 / LANES64`.
     unsafe fn load_datums64(self, values: &[u64; 64], index: usize) -> Self::I64;
 
-    /// `value` in every int8 lane.
+    /// `value` in every i64 lane.
     fn splat64(self, value: i64) -> Self::I64;
 
-    /// The int8 lanes where `a == b`.
+    /// The i64 lanes where `a == b`.
     fn eq64(self, a: Self::I64, b: Self::I64) -> Self::M64;
 
-    /// The int8 lanes where `a > b`.
+    /// The i64 lanes where `a > b`.
     fn gt64(self, a: Self::I64, b: Self::I64) -> Self::M64;
 
-    /// The int8 lanes where `a >= b`.
+    /// The i64 lanes where `a >= b`.
     #[inline(always)]
     fn ge64(self, a: Self::I64, b: Self::I64) -> Self::M64 {
         self.not64(self.gt64(b, a))
     }
 
-    /// The int8 lanes where `a < b`.
+    /// The i64 lanes where `a < b`.
     #[inline(always)]
     fn lt64(self, a: Self::I64, b: Self::I64) -> Self::M64 {
         self.gt64(b, a)
     }
 
-    /// The int8 lanes where `a <= b`.
+    /// The i64 lanes where `a <= b`.
     #[inline(always)]
     fn le64(self, a: Self::I64, b: Self::I64) -> Self::M64 {
         self.ge64(b, a)
     }
 
-    /// The int8 lanes where `mask` does not hold.
+    /// The i64 lanes where `mask` does not hold.
     fn not64(self, mask: Self::M64) -> Self::M64;
 
     /// The bits of a word in the order of its rows, from the lane masks of
-    /// its int8 vectors, `lanes(index)` for every index below `64 /
+    /// its i64 vectors, `lanes(index)` for every index below `64 /
     /// LANES64` and for no other, inverted when `invert` is: a set inverts
     /// where it is cheapest, as NEON on the narrowed masks of four rows.
     fn pack64(self, invert: bool, lanes: impl Fn(usize) -> Self::M64) -> u64;
 
     /// The 16 bits of a quarter of a word in the order of its rows, from
-    /// the lane masks of its int8 vectors: `lanes(index)` for every index
+    /// the lane masks of its i64 vectors: `lanes(index)` for every index
     /// below `16 / LANES64`, counted from the quarter's first, and for no
     /// other.
     fn pack_quarter64(self, lanes: impl Fn(usize) -> Self::M64) -> u64;
 
     /// Write `lanes` to the `LANES64` values at `at`, which need no
-    /// alignment, as [`Vectors::store`] does for int4 lanes.
+    /// alignment, as [`Vectors::store`] does for i32 lanes.
     ///
     /// # Safety
     ///
     /// `at` must be valid for writes of `LANES64` values.
     unsafe fn store64(self, at: *mut i64, lanes: Self::I64);
 
-    /// The lane masks of the int8 vectors of eight rows, `8 / LANES64` of
+    /// The lane masks of the i64 vectors of eight rows, `8 / LANES64` of
     /// them.
     type Masks64: IntoIterator<Item = Self::M64>;
 
-    /// The lane masks of the int8 vectors of eight rows from their byte of
+    /// The lane masks of the i64 vectors of eight rows from their byte of
     /// bits, in the order of the rows: all ones in the lanes whose bit is
     /// set.
     fn lane_masks64(self, bits: u8) -> Self::Masks64;
 
-    /// The lane masks of the four int8 vectors from vector `4 * quad`, from
+    /// The lane masks of the four i64 vectors from vector `4 * quad`, from
     /// the bits of a word in the order of its rows, as
-    /// [`Vectors::lane_masks4`] gives those of four int4 groups.
+    /// [`Vectors::lane_masks4`] gives those of four i32 groups.
     fn lane_masks4_64(self, bits: u64, quad: usize) -> [Self::M64; 4];
 
-    /// The int8 lanes of `a` where `mask` holds, those of `b` elsewhere.
+    /// The i64 lanes of `a` where `mask` holds, those of `b` elsewhere.
     fn select64(self, mask: Self::M64, a: Self::I64, b: Self::I64) -> Self::I64;
 
-    /// No int8 lane.
+    /// No i64 lane.
     fn none64(self) -> Self::M64;
 
-    /// Every int8 lane.
+    /// Every i64 lane.
     fn every64(self) -> Self::M64;
 
-    /// The int8 lanes where both masks hold.
+    /// The i64 lanes where both masks hold.
     fn and64(self, a: Self::M64, b: Self::M64) -> Self::M64;
 
-    /// The int8 lanes where either mask holds.
+    /// The i64 lanes where either mask holds.
     fn or64(self, a: Self::M64, b: Self::M64) -> Self::M64;
 
-    /// The int8 lanes where `a` holds and `b` does not.
+    /// The i64 lanes where `a` holds and `b` does not.
     fn and_not64(self, a: Self::M64, b: Self::M64) -> Self::M64;
 
-    /// Whether any int8 lane of `mask` holds.
+    /// Whether any i64 lane of `mask` holds.
     fn any64(self, mask: Self::M64) -> bool;
 
-    /// Whether every int8 lane of `mask` holds.
+    /// Whether every i64 lane of `mask` holds.
     fn all64(self, mask: Self::M64) -> bool;
 
-    /// `a + b` in every int8 lane, modulo 2^64.
+    /// `a + b` in every i64 lane, modulo 2^64.
     fn wrapping_add64(self, a: Self::I64, b: Self::I64) -> Self::I64;
 
-    /// `a - b` in every int8 lane, modulo 2^64.
+    /// `a - b` in every i64 lane, modulo 2^64.
     fn wrapping_sub64(self, a: Self::I64, b: Self::I64) -> Self::I64;
 
-    /// The int8 lanes where `a + b` fits, given `sum`, its wrapped lanes.
-    /// The int8 arithmetic keeps the lanes that fit, as NEON's compare of
+    /// The i64 lanes where `a + b` fits, given `sum`, its wrapped lanes.
+    /// The i64 arithmetic keeps the lanes that fit, as NEON's compare of
     /// the wrapped and saturated results gives them.
     fn add_fits64(self, a: Self::I64, b: Self::I64, sum: Self::I64) -> Self::M64;
 
-    /// The int8 lanes where `a - b` fits, given `difference`, its wrapped
+    /// The i64 lanes where `a - b` fits, given `difference`, its wrapped
     /// lanes.
     fn sub_fits64(self, a: Self::I64, b: Self::I64, difference: Self::I64) -> Self::M64;
 
-    /// The sum of the int8 lanes of `lanes`, modulo 2^64.
+    /// The sum of the i64 lanes of `lanes`, modulo 2^64.
     fn sum_across64(self, lanes: Self::I64) -> i64;
 
-    /// The least of the int8 lanes of `lanes`.
+    /// The least of the i64 lanes of `lanes`.
     fn min_across64(self, lanes: Self::I64) -> i64;
 
-    /// The greatest of the int8 lanes of `lanes`.
+    /// The greatest of the i64 lanes of `lanes`.
     fn max_across64(self, lanes: Self::I64) -> i64;
 }
 
@@ -412,7 +412,7 @@ macro_rules! unreachable_vectors {
         impl Vectors for $set {
             type I32 = Self;
             type M32 = Self;
-            // Twice the int8 lanes, as on every set: the int8 hash asserts
+            // Twice the i64 lanes, as on every set: the i64 hash asserts
             // it of every set it is compiled for.
             const LANES: usize = 2;
 
@@ -818,7 +818,7 @@ fn lane_masks(bits: u8, weights: uint8x8_t) -> (uint32x4_t, uint32x4_t) {
     )
 }
 
-/// Four int4 values from four Datums: the low half of each, kept by uzp1.
+/// Four i32 values from four Datums: the low half of each, kept by uzp1.
 ///
 /// # Safety
 ///

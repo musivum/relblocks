@@ -1,21 +1,20 @@
-//! smallint arithmetic with a smallint result: `+`, `-`, `*`, `/` and `%`
-//! of two smallints, and with them `-x`, which is `0 - x`, and the cast of
-//! an int4 to smallint, which is `x + 0`.
+//! Arithmetic of 16-bit integers with a 16-bit result: `+`, `-`, `*`, `/`
+//! and `%` of two of them, and with them `-x`, which is `0 - x`, and the
+//! cast of an `i32` to 16 bits, which is `x + 0`.
 //!
-//! A smallint lives in an int4 lane, its value sign-extended, and no
-//! operation of two smallints overflows an int4: these are the int4 kernels
+//! A value of 16 bits is read and written as an `i32`, sign-extended, and
+//! no operation of two of them overflows an `i32`: these are the kernels
 //! of [`crate::int32`], whose result must also fall within -32768 to
 //! 32767. A result past it fails with
-//! [`ArithmeticError::SmallintOutOfRange`], as PostgreSQL's smallint
-//! operators do. The check is part of
-//! each row's step and of each whole word's vector code, so the call fails
-//! with the error of the first row that fails in row order, a range error
-//! or a division by zero, as PostgreSQL meets them row by row. Otherwise the
-//! kernels are [`crate::int32`]'s: the same shapes, NULLs, buffers and
-//! errors of a misuse. The operands must be smallints, but for one use:
-//! `x + 0`, the cast of an int4 to smallint, whose `x` may be any int4.
-//! The int4 sum of it cannot overflow, and the range check refuses a value
-//! past the smallint range. Any other operand outside the range is a
+//! [`ArithmeticError::SmallintOutOfRange`], as in PostgreSQL; other
+//! engines may widen the result instead. The check is part of each row's
+//! step and of each whole word's vector code, so the call fails with the
+//! error of the first row that fails in row order, a range error or a
+//! division by zero. Otherwise the kernels are [`crate::int32`]'s: the
+//! same shapes, rules, NULLs, buffers and errors of a misuse. The operands must fit 16 bits, but for one use:
+//! `x + 0`, the cast of an `i32` to 16 bits, whose `x` may be any `i32`.
+//! The `i32` sum of it cannot overflow, and the range check refuses a value
+//! past 16 bits. Any other operand outside the range is a
 //! misuse, whose result is unspecified.
 
 use std::mem::MaybeUninit;
@@ -27,7 +26,7 @@ use crate::int::Smallint;
 pub use crate::ops::{ArithOp, ArithmeticError};
 
 /// `column op scalar` for the selected rows into `values` and `non_nulls`,
-/// a smallint result, by the rules of [`crate::int32::arith_scalar`].
+/// a result of 16 bits, by the rules of [`crate::int32::arith_scalar`].
 ///
 /// # Errors
 ///
@@ -68,7 +67,7 @@ pub fn arith_scalar<C: ColumnReader<Value = i32>>(
     crate::int::arith_scalar::<_, Smallint, _>(op, column, scalar, rows, values, non_nulls)
 }
 
-/// `scalar op column`, a smallint result, as [`arith_scalar`].
+/// `scalar op column`, a result of 16 bits, as [`arith_scalar`].
 ///
 /// # Errors
 ///
@@ -84,7 +83,7 @@ pub fn arith_scalar_left<C: ColumnReader<Value = i32>>(
     crate::int::arith_scalar_left::<_, Smallint, _>(op, scalar, column, rows, values, non_nulls)
 }
 
-/// `left op right` for two columns of the batch, a smallint result, as
+/// `left op right` for two columns of the batch, a result of 16 bits, as
 /// [`arith_scalar`].
 ///
 /// # Errors

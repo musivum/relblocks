@@ -491,7 +491,7 @@ fn sum_adds(column: &Column, selected: &[u64]) {
 
 /// A column's arguments as terms (a value not a decimal is one the
 /// caller takes), handed over in bulk or not: the decimals of a word of the
-/// scale of its first one, as a numeric column read in place hands them.
+/// scale of its first one, as a decimal column read in place hands them.
 struct ArgTerms<'a> {
     column: &'a Column,
     bulk: bool,
@@ -748,7 +748,7 @@ fn a_sum_of_terms_takes_the_same_in_bulk_and_term_by_term() {
     });
 }
 
-/// An int8 column as the integers of `tessera-capi` give it: every
+/// A column of `i64` that a host may give as terms: every
 /// non-NULL value handed over in bulk at scale 0, or none; a row alone a
 /// decimal of at most 18 digits, else an integer.
 struct IntegerTerms<'a> {
@@ -787,7 +787,7 @@ impl Terms for IntegerTerms<'_> {
     }
 }
 
-/// An int8 column's values of 18 and 19 digits into a sum, in bulk and
+/// An i64 column's values of 18 and 19 digits into a sum, in bulk and
 /// row by row, from an empty state or from any state below the bound. The
 /// rows refused near the bound depend on the order, so the test asserts
 /// what does not: the sum taken and the rows left make up every value,

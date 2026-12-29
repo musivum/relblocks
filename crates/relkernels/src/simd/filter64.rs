@@ -1,7 +1,7 @@
-//! Whole-word comparisons of int8 values with a scalar, and of two int8
+//! Whole-word comparisons of i64 values with a scalar, and of two i64
 //! columns, written once over the primitives of [`Vectors`].
 //!
-//! A Datum holds an int8 whole, so the Datum block loads like the dense
+//! A Datum holds an i64 whole, so the Datum block loads like the dense
 //! one, without deinterleaving.
 
 use super::{Simd, Vectors};
@@ -17,7 +17,7 @@ pub fn filter_dense64(simd: Simd, values: &[i64; 64], scalar: i64, op: CompareOp
     unsafe { dense(simd, values, scalar, op) }
 }
 
-/// Rows of a Datum block whose int8 value satisfies `value op scalar` and
+/// Rows of a Datum block whose i64 value satisfies `value op scalar` and
 /// whose flag is not NULL, as bits in row order.
 #[inline]
 pub fn filter_datum64(
@@ -31,7 +31,7 @@ pub fn filter_datum64(
     unsafe { datum(simd, values, isnull, scalar, op) }
 }
 
-/// The lanes where `left op right` over two whole-word sides of int8
+/// The lanes where `left op right` over two whole-word sides of i64
 /// columns: dense or Datum storage, the two in any combination; a Datum
 /// is the whole word, so both load alike.
 #[inline]

@@ -15,7 +15,7 @@ enum Call {
     Find,
 }
 
-/// A table of one int4 key and a payload of one column, its NULL word
+/// A table of one i32 key and a payload of one column, its NULL word
 /// and its value.
 const ONE_COLUMN: TableConfig = TableConfig {
     nkeys: 1,

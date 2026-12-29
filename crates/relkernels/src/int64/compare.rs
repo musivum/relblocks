@@ -1,4 +1,4 @@
-//! Comparisons of two int8 columns of a batch, narrowing a row mask.
+//! Comparisons of two i64 columns of a batch, narrowing a row mask.
 
 use crate::{ColumnReader, RowMask};
 use anyhow::Result;

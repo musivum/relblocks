@@ -1,5 +1,5 @@
-//! The primitives of AVX2: [`Vectors`] for [`Avx2`], eight int4 lanes to
-//! a vector and eight groups to a word, four int8 lanes to a vector and 16
+//! The primitives of AVX2: [`Vectors`] for [`Avx2`], eight i32 lanes to
+//! a vector and eight groups to a word, four i64 lanes to a vector and 16
 //! vectors to a word. Each is an intrinsic, or a short
 //! sequence of them, called in an `unsafe` block whose reason is the
 //! token: a value of `Avx2` exists only where the processor runs AVX2.
@@ -322,7 +322,7 @@ impl Vectors for Avx2 {
     #[inline(always)]
     unsafe fn load_datums64(self, values: &[u64; 64], index: usize) -> __m256i {
         debug_assert!(index < 64 / Self::LANES64);
-        // SAFETY: as in `load64`; a Datum holding an int8 is its bits.
+        // SAFETY: as in `load64`; a Datum holding an i64 is its bits.
         unsafe { _mm256_loadu_si256(values.as_ptr().add(index * 4).cast()) }
     }
 
@@ -387,7 +387,7 @@ impl Vectors for Avx2 {
         [m0, m1, m2, m3]
     }
 
-    /// As in `select`: a mask of int8 lanes sets every byte of a lane.
+    /// As in `select`: a mask of i64 lanes sets every byte of a lane.
     #[inline(always)]
     fn select64(self, mask: __m256i, a: __m256i, b: __m256i) -> __m256i {
         // SAFETY: as in `splat`.
@@ -496,7 +496,7 @@ fn non_null_lanes(isnull: &[bool; 64]) -> u64 {
     u64::from(low as u32) | u64::from(high as u32) << 32
 }
 
-/// The low halves of eight Datums, the int4 values of a group. Two loads
+/// The low halves of eight Datums, the i32 values of a group. Two loads
 /// of four Datums: the low halves are the even 32-bit lanes, `vshufps`
 /// takes those of both loads in each half of the vector, rows 0, 1, 4, 5
 /// and then 2, 3, 6, 7, and `vpermq` puts the pairs of rows in order.
@@ -612,7 +612,7 @@ fn quarter_lanes(lanes: impl Fn(usize) -> __m256i) -> u64 {
 }
 
 /// The 16 bits of a quarter from the lane masks of its four vectors of
-/// int8 lanes, as in `pack64_lanes`.
+/// i64 lanes, as in `pack64_lanes`.
 #[inline]
 #[target_feature(enable = "avx2")]
 fn quarter64_lanes(lanes: impl Fn(usize) -> __m256i) -> u64 {
@@ -624,7 +624,7 @@ fn quarter64_lanes(lanes: impl Fn(usize) -> __m256i) -> u64 {
     bits
 }
 
-/// The bits of a word from the lane masks of its 16 vectors of int8
+/// The bits of a word from the lane masks of its 16 vectors of i64
 /// lanes: `vmovmskpd` gives the four bits of a vector at once, and an
 /// inversion is one of the word.
 #[inline]
@@ -638,7 +638,7 @@ fn pack64_lanes(invert: bool, lanes: impl Fn(usize) -> __m256i) -> u64 {
     if invert { !bits } else { bits }
 }
 
-/// The lane masks of the two int8 vectors of eight rows from their byte
+/// The lane masks of the two i64 vectors of eight rows from their byte
 /// of bits: each lane keeps the bit of its row and compares equal to it
 /// where it is set.
 #[inline]
@@ -653,7 +653,7 @@ fn lane_masks64(bits: u8) -> [__m256i; 2] {
     ]
 }
 
-/// Every int8 lane holds where the sign bits of all four are set.
+/// Every i64 lane holds where the sign bits of all four are set.
 #[inline]
 #[target_feature(enable = "avx2")]
 fn all64(mask: __m256i) -> bool {
@@ -709,8 +709,8 @@ fn max_across(lanes: __m256i) -> i32 {
     ))
 }
 
-/// The eight int4 lanes widened by halves, `vpmovsxdq`, and added into
-/// the four int8 lanes of `acc`.
+/// The eight i32 lanes widened by halves, `vpmovsxdq`, and added into
+/// the four i64 lanes of `acc`.
 #[inline]
 #[target_feature(enable = "avx2")]
 fn widen_add(acc: __m256i, lanes: __m256i) -> __m256i {
@@ -719,7 +719,7 @@ fn widen_add(acc: __m256i, lanes: __m256i) -> __m256i {
     _mm256_add_epi64(acc, _mm256_add_epi64(low, high))
 }
 
-/// The eight int4 lanes widened by halves, `vpmovsxdq`.
+/// The eight i32 lanes widened by halves, `vpmovsxdq`.
 #[inline]
 #[target_feature(enable = "avx2")]
 fn widen64(lanes: __m256i) -> (__m256i, __m256i) {
@@ -729,7 +729,7 @@ fn widen64(lanes: __m256i) -> (__m256i, __m256i) {
     )
 }
 
-/// The low and the high halves of eight int8 lanes. `vshufps` takes them
+/// The low and the high halves of eight i64 lanes. `vshufps` takes them
 /// from both vectors within each 128-bit half, so a vector holds lanes 0,
 /// 1, 4, 5, 2, 3, 6 and 7, and `vpermq` puts its 64-bit pairs in order.
 #[inline]
@@ -744,7 +744,7 @@ fn halves(lower: __m256i, upper: __m256i) -> (__m256i, __m256i) {
     )
 }
 
-/// The sum of four int8 lanes: the two halves, then the two that remain.
+/// The sum of four i64 lanes: the two halves, then the two that remain.
 #[inline]
 #[target_feature(enable = "avx2")]
 fn sum_across64(lanes: __m256i) -> i64 {
@@ -755,7 +755,7 @@ fn sum_across64(lanes: __m256i) -> i64 {
     _mm_cvtsi128_si64(_mm_add_epi64(half, _mm_unpackhi_epi64(half, half)))
 }
 
-/// The least of four int8 lanes, which AVX2 has no instruction for: the
+/// The least of four i64 lanes, which AVX2 has no instruction for: the
 /// two halves compared and the lesser lanes kept, then the two that
 /// remain in scalar code.
 #[inline]
@@ -767,7 +767,7 @@ fn min_across64(lanes: __m256i) -> i64 {
     _mm_cvtsi128_si64(half).min(_mm_extract_epi64::<1>(half))
 }
 
-/// The greatest of four int8 lanes, as in `min_across64`.
+/// The greatest of four i64 lanes, as in `min_across64`.
 #[inline]
 #[target_feature(enable = "avx2")]
 fn max_across64(lanes: __m256i) -> i64 {

@@ -1,6 +1,6 @@
-//! The int4 lane of the drivers of `crate::int`: how a Datum holds an
-//! int4, its arithmetic's checks and error, and its vector code of a
-//! whole word.
+//! The i32 lane of the drivers of `crate::int`: how a word of 8 bytes
+//! holds an i32, its arithmetic's checks and error, and its vector code of
+//! a whole word.
 
 use std::mem::MaybeUninit;
 
@@ -150,7 +150,7 @@ impl IntLane for i32 {
         // A word without rows to divide divides nothing: a division is
         // too dear to spend on absent lanes, and a whole word of them is
         // a NULL column. A narrow range takes the vector forms that flag a
-        // lane outside the smallint range with an overflow; a division by
+        // lane past 16 bits with an overflow; a division by
         // a prepared divisor, of magnitude two or more, cannot leave it.
         let overflow = match (op, divisor) {
             (ArithOp::Add, _) if G::NARROW => {

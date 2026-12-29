@@ -1,4 +1,4 @@
-//! Whole-word comparisons of int4 values with a scalar, and of two
+//! Whole-word comparisons of i32 values with a scalar, and of two
 //! columns, written once over the primitives of [`Vectors`].
 
 use super::{Simd, Vectors};
@@ -13,7 +13,7 @@ pub fn filter_dense(simd: Simd, values: &[i32; 64], scalar: i32, op: CompareOp) 
     unsafe { dense(simd, values, scalar, op) }
 }
 
-/// Rows of a Datum block whose int4 value satisfies `value op scalar` and
+/// Rows of a Datum block whose i32 value satisfies `value op scalar` and
 /// whose flag is not NULL, as bits in row order.
 #[inline]
 pub fn filter_datum(

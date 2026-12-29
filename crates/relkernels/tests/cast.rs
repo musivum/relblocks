@@ -201,9 +201,9 @@ fn narrow_column(
     Ok((out.iter().map(written32).collect(), words))
 }
 
-/// Narrowing keeps every selected non-NULL value in the int4 range and
+/// Narrowing keeps every selected non-NULL value in the i32 range and
 /// fails exactly when one lies outside it; the rows it does not read hold
-/// int8 edges, past the int4 range, and never fail.
+/// i64 edges, past the i32 range, and never fail.
 #[test]
 fn narrowing_matches_the_model() {
     let live = prop_oneof![integer::<i64>(), integer::<i32>().prop_map(i64::from),].boxed();
@@ -246,7 +246,7 @@ fn narrowing_keeps_every_int4_value_and_the_nulls() -> Result<()> {
     let nrows = 2 * 64 + 5;
     let edges = [i64::from(i32::MIN), -1, 0, 1, i64::from(i32::MAX)];
     let values: Vec<i64> = (0..nrows).map(|row| edges[row % edges.len()]).collect();
-    // A NULL placeholder outside the int4 range never counts.
+    // A NULL placeholder outside the i32 range never counts.
     let nulls: Vec<bool> = (0..nrows).map(|row| row % 7 == 3).collect();
     let values: Vec<i64> = values
         .iter()

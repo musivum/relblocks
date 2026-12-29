@@ -1,9 +1,9 @@
-//! Whole-word int8 key hashes: every lane folded to 32 bits as
-//! PostgreSQL's `hashint8` folds it, then hashed and combined as the int4
+//! Whole-word i64 key hashes: every lane folded to 32 bits as
+//! `int64::fold` folds it, then hashed and combined as the i32
 //! lanes of [`super::hash`].
 //!
-//! Dense int8 storage and Datum storage are the same eight bytes per row,
-//! so one loader serves both: a group's keys are two vectors of int8
+//! Dense i64 storage and Datum storage are the same eight bytes per row,
+//! so one loader serves both: a group's keys are two vectors of i64
 //! lanes, split into their low and high halves, and the fold is
 //! `low ^ high ^ (high >> 31)` with an arithmetic shift, the high half
 //! inverted for negative keys.

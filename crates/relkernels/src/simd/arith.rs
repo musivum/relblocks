@@ -1,10 +1,10 @@
-//! Whole-word int4 addition, subtraction and multiplication with overflow
+//! Whole-word i32 addition, subtraction and multiplication with overflow
 //! detection, and division by a prepared scalar divisor, written once over
 //! the primitives of [`Vectors`].
 //!
 //! Every lane is computed modulo 2^32 and stored; overflow is detected per
 //! lane, kept only for the lanes of `mask`, and reported once per word. The
-//! smallint forms flag too a lane outside -32768 to 32767, computed on the
+//! 16-bit forms flag too a lane outside -32768 to 32767, computed on the
 //! registers before the store, so that no lane is read back.
 //! NULL and unselected lanes thus get initialized placeholders and never
 //! raise. Division by a scalar is a multiplication by the divisor's
@@ -62,7 +62,7 @@ pub fn mul(
 }
 
 /// `lhs + rhs` into `out`; true when a masked lane overflowed or left the
-/// smallint range.
+/// range of i16.
 #[inline]
 pub fn add_smallint(
     simd: Simd,
@@ -76,7 +76,7 @@ pub fn add_smallint(
 }
 
 /// `lhs - rhs` into `out`; true when a masked lane overflowed or left the
-/// smallint range.
+/// range of i16.
 #[inline]
 pub fn sub_smallint(
     simd: Simd,
@@ -90,7 +90,7 @@ pub fn sub_smallint(
 }
 
 /// `lhs * rhs` into `out`; true when a masked lane overflowed or left the
-/// smallint range.
+/// range of i16.
 #[inline]
 pub fn mul_smallint(
     simd: Simd,
@@ -259,7 +259,7 @@ unsafe fn mul_smallint_lanes(
     })
 }
 
-/// The least and the greatest smallint in every lane.
+/// The least and the greatest i16 in every lane.
 #[inline]
 #[cfg_attr(
     all(target_arch = "aarch64", not(miri)),
@@ -537,7 +537,7 @@ mod tests {
             return;
         };
         let divisor = Divisor::new(d).unwrap();
-        // PostgreSQL's Int32GetDatum sign-extends.
+        // A host may sign-extend a value into its word.
         let datums = dense.map(|n| i64::from(n) as u64);
         let quotients = dense.map(|n| divisor.quotient(n));
         let remainders = dense.map(|n| divisor.remainder(n));

@@ -1,6 +1,6 @@
 //! The proofs by Kani of the rule that sends partitions to disk, over
-//! words that hold any values and any memory, with the weights the
-//! nodes' settings give by default.
+//! words that hold any values and any memory, with the weights that each
+//! proof names.
 
 use core::cell::Cell;
 
@@ -90,8 +90,7 @@ fn the_rule_sends_what_its_documentation_says(weights: Weights) -> (Option<u32>,
     (sent, pressed)
 }
 
-/// The rule with the weights of a grouping's spill, as its settings give
-/// them by default.
+/// The rule with weights that a grouping's spill may have.
 #[kani::proof]
 #[kani::unwind(31)]
 fn a_grouping_sends_what_the_rule_says() {
@@ -106,8 +105,7 @@ fn a_grouping_sends_what_the_rule_says() {
     kani::cover!(sent.is_some() && pressed, "the largest goes");
 }
 
-/// The rule with the weights of a join's spill, as its settings give them
-/// by default, any reserve for the tails of the partitions on disk and
+/// The rule with weights that a join's spill may have, any reserve for the tails of the partitions on disk and
 /// any limit a check; with no share of the rows in memory, as a shared
 /// join's spill takes it; and with a share above one, which only a caller
 /// of the crate may give, so that the partition on disk the rule of the

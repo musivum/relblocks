@@ -1,5 +1,5 @@
-//! The primitives of NEON: [`Vectors`] for [`Neon`], four int4 lanes to a
-//! vector and 16 groups to a word, two int8 lanes to a vector and 32
+//! The primitives of NEON: [`Vectors`] for [`Neon`], four i32 lanes to a
+//! vector and 16 groups to a word, two i64 lanes to a vector and 32
 //! vectors to a word. Each is an intrinsic, or a helper of
 //! this module made of them, called in an `unsafe` block whose reason is
 //! the token: a value of `Neon` exists only where the processor runs NEON.
@@ -337,7 +337,7 @@ impl Vectors for Neon {
     #[inline]
     unsafe fn load_datums64(self, values: &[u64; 64], index: usize) -> int64x2_t {
         debug_assert!(index < 64 / Self::LANES64);
-        // SAFETY: as in `load64`; a Datum holding an int8 is its bits.
+        // SAFETY: as in `load64`; a Datum holding an i64 is its bits.
         unsafe { vld1q_s64(values.as_ptr().cast::<i64>().add(index * 2)) }
     }
 
@@ -384,7 +384,7 @@ impl Vectors for Neon {
     }
 
     /// Two vectors narrow into the four 32-bit lanes of a group of four
-    /// rows, which the int4 packing weighs and adds; an inversion is one of
+    /// rows, which the i32 packing weighs and adds; an inversion is one of
     /// the narrowed group rather than one of each vector.
     #[inline]
     fn pack64(self, invert: bool, lanes: impl Fn(usize) -> uint64x2_t) -> u64 {
@@ -519,7 +519,7 @@ impl Vectors for Neon {
         unsafe { vaddvq_s64(lanes) }
     }
 
-    /// NEON has no least of int8 lanes: the two are compared in scalar
+    /// NEON has no least of i64 lanes: the two are compared in scalar
     /// code.
     #[inline]
     fn min_across64(self, lanes: int64x2_t) -> i64 {

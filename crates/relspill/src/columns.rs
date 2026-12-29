@@ -3,15 +3,15 @@
 //! A join's outer rows that wait for their partition are never linked or
 //! probed: they are written, read once and probed then. They are kept as
 //! a chunk of columns instead of the table's records, and a lane is read
-//! back as an array of Datums, with no gathering. A chunk is a header of
+//! back as an array of words, with no gathering. A chunk is a header of
 //! [`HEADER`] bytes, then lanes of `capacity` words of 8 bytes each:
 //! first the lanes of the rows' NULL bits, one for every 64 stored words
 //! and one at least ([`null_lanes`]), then a lane for each stored word.
 //! Bit `w % 64` of lane `w / 64` of a row is set when its word `w` is
-//! NULL. A row's word is one of three: a by-value Datum (a word of 8
-//! bytes that holds a value of 8 bytes or fewer), the reference of a
-//! by-reference value ([`value_ref`]), or 0 for a NULL. The rows fill
-//! the lanes from the first place on.
+//! NULL. A row's word is one of three: in a column by value, the value
+//! itself; in a column by reference, the place of its bytes, of any
+//! length, in a chunk of values ([`value_ref`]); or 0 for a NULL. The
+//! rows fill the lanes from the first place on.
 //!
 //! ```text
 //!  byte 0      4          8             12       16

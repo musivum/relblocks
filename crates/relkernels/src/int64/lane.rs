@@ -1,6 +1,6 @@
-//! The int8 lane of the drivers of `crate::int`: how a Datum holds an
-//! int8, its arithmetic's checks and error, and its vector code of a
-//! whole word.
+//! The i64 lane of the drivers of `crate::int`: how a word of 8 bytes
+//! holds an i64, its arithmetic's checks and error, and its vector code of
+//! a whole word.
 
 use std::mem::MaybeUninit;
 

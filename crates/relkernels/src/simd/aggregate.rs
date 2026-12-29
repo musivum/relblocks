@@ -1,4 +1,4 @@
-//! Whole-word sums and extremes of int4 values under a row mask, and the
+//! Whole-word sums and extremes of i32 values under a row mask, and the
 //! count of a Datum block's selected non-NULL rows, written once over the
 //! primitives of [`Vectors`].
 //!
@@ -32,7 +32,7 @@ pub fn sum_dense(simd: Simd, values: &[i32; 64], mask: u64) -> i64 {
     unsafe { sum_dense_lanes(simd, values, mask) }
 }
 
-/// Sum of the masked rows of a Datum block, as int4 values.
+/// Sum of the masked rows of a Datum block, as i32 values.
 #[inline]
 pub fn sum_datum(simd: Simd, values: &[u64; 64], mask: u64) -> i64 {
     // SAFETY: as in count_datum, for `sum_datum_lanes`.

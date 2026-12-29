@@ -1,6 +1,6 @@
-//! Strings as PostgreSQL's text functions read them, over their bytes:
-//! equality of text and of bpchar, the `char(n)` of SQL (trailing spaces
-//! not counted),
+//! Strings over their bytes, by PostgreSQL's rules where engines differ:
+//! equality, also without trailing spaces, as a `char(n)` compares (the
+//! word `bpchar` in a name of this module says so),
 //! `starts_with`, LIKE of a pattern of literals and `%`, the lengths in
 //! characters and in bytes, and the bounds of a piece (`substring`, `left`,
 //! `right`, the trims of spaces), which the caller copies.
@@ -35,7 +35,7 @@ pub enum Chars {
     Utf8,
 }
 
-/// An error of a string operation, with the text PostgreSQL gives it.
+/// An error of a string operation. Its text is the one PostgreSQL gives.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TextError {
     /// A substring of negative length.
@@ -59,7 +59,7 @@ pub fn char_count(bytes: &[u8], chars: Chars) -> i64 {
     }
 }
 
-/// A UTF-8 character's length by its lead byte, as `pg_utf_mblen`.
+/// A UTF-8 character's length by its lead byte.
 #[inline(always)]
 const fn utf8_length(lead: u8) -> usize {
     if lead & 0x80 == 0 {
@@ -93,8 +93,8 @@ pub fn char_offset(bytes: &[u8], n: i64, chars: Chars) -> usize {
     }
 }
 
-/// A bpchar's bytes without its trailing spaces, as PostgreSQL's `bcTruelen`
-/// counts them.
+/// How many bytes a string has without its trailing spaces, byte 0x20,
+/// which do not count in PostgreSQL's `char(n)`.
 #[inline]
 pub fn bpchar_len(bytes: &[u8]) -> usize {
     bytes
@@ -151,7 +151,7 @@ pub struct Like<'p> {
 impl<'p> Like<'p> {
     /// The pieces of a pattern, or `None` for one with `_` or an escape,
     /// with more than [`MAX_PIECES`] pieces, or of more bytes than a piece's
-    /// offset of 32 bits holds, far past a value of PostgreSQL.
+    /// offset of 32 bits holds.
     pub fn parse(pattern: &'p [u8]) -> Option<Self> {
         if u32::try_from(pattern.len()).is_err() {
             return None;
@@ -324,8 +324,8 @@ fn filter_rows(
     Ok(())
 }
 
-/// Whether a bpchar's bytes equal `trimmed`, a bpchar's bytes without its
-/// trailing spaces: the first bytes compared, and only when they are equal
+/// Whether a string without its trailing spaces equals `trimmed`, which
+/// has none: the first bytes compared, and only when they are equal
 /// the rest looked at for spaces.
 #[inline(always)]
 fn bpchar_equals_trimmed(value: &[u8], trimmed: &[u8]) -> bool {
@@ -334,7 +334,7 @@ fn bpchar_equals_trimmed(value: &[u8], trimmed: &[u8]) -> bool {
         && value[trimmed.len()..].iter().all(|&byte| byte == b' ')
 }
 
-/// A bpchar column's equality (`equal`) or inequality with a scalar, the
+/// A `char(n)` column's equality (`equal`) or inequality with a scalar, the
 /// scalar's trailing spaces counted off once for the call.
 #[inline(always)]
 fn compare_bpchar_constant(
@@ -352,9 +352,9 @@ fn compare_bpchar_constant(
     })
 }
 
-/// Equality (`equal`) or inequality of two strings by their bytes, a
-/// bpchar's without its trailing spaces, as PostgreSQL compares them where
-/// the collation is deterministic.
+/// Equality (`equal`) or inequality of two strings by their bytes, with
+/// `bpchar` without their trailing spaces, as PostgreSQL compares `char(n)`.
+/// A collation that calls different bytes equal is the caller's.
 ///
 /// # Errors
 ///
@@ -429,10 +429,10 @@ pub fn like(
 /// A length of [`lengths`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Length {
-    /// The characters of a text.
+    /// The characters of the string.
     Chars,
-    /// The characters of a bpchar without its trailing spaces, as
-    /// PostgreSQL's `length` counts them.
+    /// The characters without the trailing spaces, the length of a
+    /// `char(n)` in PostgreSQL.
     BpcharChars,
     /// The bytes.
     Octets,
@@ -489,8 +489,8 @@ pub fn lengths(
     Ok(())
 }
 
-/// A piece of a string, by constants, as PostgreSQL's functions of these
-/// names take it.
+/// A piece of a string, by constants, as PostgreSQL's functions of the
+/// names below take it; [`Piece::bounds`] states the rules.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Piece {
     /// `substring(s from start for length)`, to the end without a length.
@@ -513,12 +513,12 @@ pub enum Piece {
 }
 
 impl Piece {
-    /// The byte bounds of the piece of a string, as PostgreSQL's
-    /// `text_substring`, `text_left`, `text_right` and trims take them:
+    /// The byte bounds of the piece of a string, by PostgreSQL's rules. A
     /// substring from `start` for `length` begins at `max(start, 1)` and
-    /// ends before `start + length`, an overflow running to the end; left of
+    /// ends before `start + length`, an overflow running to the end. Left of
     /// `n < 0` drops the last `-n` characters and right of `n < 0` the first
-    /// `-n`.
+    /// `-n`. Characters count from 1, and a trim drops the spaces at the
+    /// right, at the left or at both ends.
     ///
     /// # Errors
     ///
@@ -556,7 +556,7 @@ impl Piece {
             }
             Self::Left(n) if n >= 0 => (0, i64::from(n)),
             Self::Left(n) => (0, char_count(string, chars) + i64::from(n)),
-            // -n in 64 bits: right(-2147483648) skips it all, as the core clamps.
+            // -n in 64 bits: right(-2147483648) skips it all, as PostgreSQL does.
             Self::Right(n) if n < 0 => (-i64::from(n), i64::MAX),
             Self::Right(n) => (char_count(string, chars) - i64::from(n), i64::MAX),
         };
@@ -582,8 +582,8 @@ pub struct Bounds<'a> {
     pub rest: RowMask<'a>,
 }
 
-/// The bounds of a piece of the selected rows' strings, as [`Piece::bounds`]
-/// gives them by PostgreSQL's rules. The bounds of the
+/// The bounds of a piece of the selected rows' strings, by PostgreSQL's
+/// rules, as [`Piece::bounds`] states them. The bounds of the
 /// rows outside `non_nulls` and of those in `rest` are not written.
 ///
 /// # Errors

@@ -6,12 +6,13 @@
 //!   and the casts read a column; [`WordValues`] helps to implement it, and
 //!   [`ColumnView`], a slice of values with a mask of those that are not
 //!   NULL, is one ready for use.
-//! - [`int32`] filters, compares, computes, adds up and hashes int4 values,
-//!   and finds the least and the greatest; [`int64`] does the same for
-//!   int8, but for the sum, and [`smallint`] computes with int2 values kept
-//!   as int4. They share the operations and the errors of [`ops`].
+//! - [`int32`] filters, compares, computes, adds up and hashes `i32`
+//!   values, and finds the least and the greatest; [`int64`] does the same
+//!   for `i64`, but for the sum, and [`smallint`] computes with values of
+//!   16 bits kept as `i32`. They share the operations and the errors of
+//!   [`ops`].
 //! - [`count::count`] counts the rows that are not NULL, of any type,
-//!   [`cast`] turns int4 into int8 and back, and [`set`] answers
+//!   [`cast`] turns `i32` into `i64` and back, and [`set`] answers
 //!   `x IN (…)` for integer constants.
 //! - [`decimal`] computes with decimals of at most 18 digits, each an `i64`
 //!   at its scale, and [`text`] with strings as bytes.
@@ -60,25 +61,23 @@
 
 // Code shape. `#[inline(always)]` and `#[inline(never)]` on a hot path
 // record a decision checked in the disassembly of the bench binaries or by
-// their PMU counters (crates/tessera-capi/benches/README.md): the comment
+// the processor's counters in the benchmarks of a host: the comment
 // of the function or of its group gives the reason, and the attribute goes
 // only after the same check. Most such decisions concern the code LLVM
 // makes and hold on any target; a few were taken by timing. The bound of
 // whole words, `BULK_MIN_ROWS`, the bounds of the sets,
-// `set::SetValue::WORD_KEYS`, the step of their search by halving, and
-// in `tessera-capi` the counted loop of a full word and the branch-free
-// read of a NULL slot were timed on an Apple M5 Pro and on an Intel Core i5
-// with AVX2.
+// `set::SetValue::WORD_KEYS`, and the step of their search by halving were
+// timed on an Apple M5 Pro and on an Intel Core i5 with AVX2.
 
 /// Selected rows in the first multi-row word from which whole-word kernels
-/// pay for the call, for every width: on an M5 Pro an int4 word costs 19
-/// cycles dense and 27 cycles Datum, an int8 word 24 and 29 (compare-ZxCFic),
+/// pay for the call, for every width: on an M5 Pro an i32 word costs 19
+/// cycles dense and 27 cycles Datum, an i64 word 24 and 29,
 /// against about 2.4 to 2.5 cycles per selected row on the row path. On an
 /// Intel Core i5-1038NG7 with AVX2, words of 8 rows taken whole gain on the
 /// filters, the hashes, the cast and `count`, and lose on the sums, `min`
 /// and `max`, the arithmetic by a constant, the compare of Datum columns
-/// and the sets of 16 and 64 keys, by up to 2.5 times the cycles (the
-/// `eighth` cases, compare-KyEXSY to compare-tw1q3k), so x86-64 keeps 12.
+/// and the sets of 16 and 64 keys, by up to 2.5 times the cycles, so
+/// x86-64 keeps 12.
 pub(crate) const BULK_MIN_ROWS: u32 = 12;
 
 pub mod cast;

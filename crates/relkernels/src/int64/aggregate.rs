@@ -1,8 +1,8 @@
-//! Extremes of selected int8 values with PostgreSQL's NULL rules.
+//! Extremes of selected `i64` values.
 //!
 //! NULL rows are skipped. [`min`] and [`max`] are `None` without a non-NULL
 //! row. The count is the type-free [`crate::count::count`], and there is
-//! no sum: one may pass an int8 ([`crate::decimal::sum_terms`]).
+//! no sum: one may pass an i64 ([`crate::decimal::sum_terms`]).
 //!
 //! When the first word of the selection is full, selects at least a dozen
 //! rows and the reader exposes its storage, the call aggregates whole words

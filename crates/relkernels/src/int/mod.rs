@@ -1,7 +1,7 @@
-//! The drivers the int4 and int8 families share, generic over the lane
+//! The drivers the i32 and i64 families share, generic over the lane
 //! type ([`IntLane`]): the choice between whole words and rows, the row
 //! loops and the word loops around the vector code. What differs between
-//! the widths is the lane type's own: how a Datum holds it and the vector
+//! the widths is the lane type's own: how a word of 8 bytes holds it and the vector
 //! code of a whole word, whose lanes, intrinsics and gaps (NEON has no
 //! 64-bit multiplication) are the width's. Each driver is monomorphized
 //! per width and keeps its `#[inline(never)]` boundaries, so the code of a
@@ -46,7 +46,7 @@ pub(crate) enum Side<'a, T> {
 }
 
 impl<T: IntLane> Side<'_, T> {
-    /// One lane of the width, a Datum's as the width reads it.
+    /// One lane of the width, read from a word of 8 bytes as the width is.
     #[inline(always)]
     #[cfg_attr(not(all(target_arch = "aarch64", not(miri))), allow(dead_code))]
     pub(crate) fn lane(self, lane: usize) -> T {
@@ -58,8 +58,8 @@ impl<T: IntLane> Side<'_, T> {
     }
 }
 
-/// A lane type of the integer kernels, int4's `i32` or int8's `i64`: its
-/// Datum and its vector code of a whole word. The vector code takes the
+/// A lane type of the integer kernels, `i32` or `i64`: how a word of 8
+/// bytes holds it and its vector code of a whole word. That code takes the
 /// token of the target's vector set, [`Simd`](crate::simd::Simd), which
 /// the driver asks for once a call; where the set does not run its token
 /// has no values, so the hook cannot be reached.
@@ -77,7 +77,7 @@ pub(crate) trait IntLane: Copy + Ord + core::fmt::Debug + 'static {
     type Arith: Vectors;
 
     /// The vector set of the width's aggregates, [`IntLane::min_block`]
-    /// and [`IntLane::max_block`], and of the int4 sum, which the driver
+    /// and [`IntLane::max_block`], and of the i32 sum, which the driver
     /// of both widths runs.
     type Aggregates: Vectors;
 
@@ -92,8 +92,8 @@ pub(crate) trait IntLane: Copy + Ord + core::fmt::Debug + 'static {
     /// which fails in no operation.
     const ZERO: Self;
     const ONE: Self;
-    /// The width's operations on two non-NULL values, as PostgreSQL's
-    /// operators of the width define them: an overflow fails with the
+    /// The width's operations on two non-NULL values, by the rules of
+    /// [`crate::ops::ArithOp`]: an overflow fails with the
     /// width's out-of-range error, a zero divisor with division by zero,
     /// and `x % -1` is 0. Each is the width's own function, not a generic
     /// one over checked operations, whose `Option` the row loops kept.
@@ -125,8 +125,8 @@ pub(crate) trait IntLane: Copy + Ord + core::fmt::Debug + 'static {
         evaluate: &E,
     ) -> Result<()>;
 
-    /// The value a Datum holds: its low 32 bits for int4, as
-    /// `DatumGetInt32`, its whole word for int8, as `DatumGetInt64`.
+    /// The value a word of 64 bits holds: its low 32 bits for `i32`,
+    /// the whole word for `i64`.
     #[cfg_attr(not(all(target_arch = "aarch64", not(miri))), allow(dead_code))]
     fn from_datum(word: u64) -> Self;
 
@@ -153,8 +153,8 @@ pub(crate) trait IntLane: Copy + Ord + core::fmt::Debug + 'static {
         op: CompareOp,
     ) -> u64;
 
-    /// A key's 32 bits for its hash: int4's value, int8's folded as
-    /// `hashint8` folds it.
+    /// A key's 32 bits for its hash: i32's value, i64's folded by
+    /// `int64::fold`.
     fn key(self) -> u32;
 
     /// The hashes of a whole word's keys into `out`; with `_nulls`, a NULL

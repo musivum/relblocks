@@ -48,10 +48,10 @@ exclude_globs = [
 # the same results in every slot the kernels promise, and only the time
 # tells them apart. So do a word the whole-word loop refuses
 # (blocks, bulk_passing and the hash's block giving None), a single row
-# it sends to the rows (the comparison's guard), and the int8
+# it sends to the rows (the comparison's guard), and the i64
 # arithmetic's arms of +, of - and of the division and the remainder by
 # a prepared divisor gone, whose lanes then go one by one through the
-# width's own function. So do the divisor of int4 or int8 not prepared
+# width's own function. So do the divisor of i32 or i64 not prepared
 # (IntLane::divisor giving None) and the arms of a column divided by a
 # scalar in the int arithmetic's bulk. The mutants of that choice are
 # named by their place, since the same operators elsewhere in these

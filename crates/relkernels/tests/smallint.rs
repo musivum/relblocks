@@ -345,8 +345,8 @@ fn a_whole_word_past_the_range_fails_and_absent_lanes_do_not() {
     assert!(out[..127].iter().all(|&value| value == 2));
 }
 
-/// The cast int2(int4) is `x + 0` over any int4: a value past the smallint
-/// range at either end, and the int4 extremes, fail; the edges of the
+/// The cast to smallint is `x + 0` over any i32: a value past the smallint
+/// range at either end, and the i32 extremes, fail; the edges of the
 /// range pass; a bad value in a NULL or unselected row does not fail; on
 /// the whole-word path and the row path, at a row of the first word and of
 /// the tail.

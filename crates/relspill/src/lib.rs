@@ -114,7 +114,7 @@ impl BlockKind {
 /// machine, the version [`VERSION`], and the kind the code of a
 /// [`BlockKind`]; the other fields are this struct's. The header carries
 /// no checksum: a temporary file is read back by the query that wrote it,
-/// on the same machine, as PostgreSQL's own temporary files are.
+/// on the same machine.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct BlockHeader {
     /// The kind of the chunk that follows.

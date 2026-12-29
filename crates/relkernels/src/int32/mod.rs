@@ -1,15 +1,16 @@
-//! Kernels of int4, signed integers of 32 bits: comparisons
+//! Kernels of `i32`, signed integers of 32 bits: comparisons
 //! ([`filter`]), aggregates ([`sum`], [`min`], [`max`]; the count is
 //! [`crate::count::count`]'s), arithmetic ([`arith_scalar`],
 //! [`arith_scalar_left`], [`arith_columns`]) and key hashes ([`hash`],
 //! [`hash_next`]).
 //!
-//! A value kept in 32 bits need not be an int4, a date for one: the caller
-//! chooses a kernel by the type and the operation, not by the storage.
+//! A value kept in 32 bits need not be a number, a date for one: the
+//! caller, who knows the type, chooses a kernel by the type and the
+//! operation, not by the storage.
 
 // The drivers of the kernels are shared with int64 in crate::int, generic
-// over the lane type; the family's own is its lane (lane.rs): how a Datum
-// holds an int4, its operations and their error, and the vector code of a
+// over the lane type; the family's own is its lane (lane.rs): how a word
+// holds an i32, its operations and their error, and the vector code of a
 // whole word.
 
 mod aggregate;

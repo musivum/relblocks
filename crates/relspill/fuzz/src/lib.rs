@@ -221,7 +221,7 @@ impl Back<'_> {
 }
 
 /// A host's rule of where a value ends: anywhere, or after the count of
-/// bytes its first byte gives, as a varlena's length tells.
+/// bytes its first byte gives.
 enum Ends {
     Any,
     Counted,

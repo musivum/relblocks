@@ -8,8 +8,8 @@
 //! module of the kernels. On x86-64 the hint, `_mm_prefetch(_MM_HINT_T0)`,
 //! was measured on an Intel Core i5: probes of a table larger than the
 //! caches took 10 to 26 % fewer cycles with it, but probes of one that
-//! fits them up to 14 % more, with up to 9 % more instructions
-//! (compare-aXu7WT to compare-4Dnv47), so x86-64 gives none.
+//! fits them up to 14 % more, with up to 9 % more instructions, so
+//! x86-64 gives none.
 //!
 //! Array comparisons in masks were tried and removed: the probe gathers a
 //! candidate's fields with scalar loads from scattered records into

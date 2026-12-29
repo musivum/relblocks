@@ -1,13 +1,13 @@
-//! Whole-word extremes of int8 values under a row mask, written once over
+//! Whole-word extremes of i64 values under a row mask, written once over
 //! the primitives of [`Vectors`].
 //!
 //! `mask` names the rows to aggregate: selected and non-NULL, computed by
 //! the caller (for Datum blocks from [`Vectors::non_null_bits`]). A NULL
 //! row's placeholder value is loaded but masked away. A full mask skips
 //! the masking; the extremes are meaningful only for a nonzero mask.
-//! Neither set has a minimum or a maximum of int8 lanes, so a lane-wise
+//! Neither set has a minimum or a maximum of i64 lanes, so a lane-wise
 //! extreme is a compare and a select; four accumulators keep the chain
-//! short, as for int4.
+//! short, as for i32.
 
 // Under Miri no set runs, so the tokens have no values, and the code that
 // the functions compiled for a set run on theirs cannot be reached.

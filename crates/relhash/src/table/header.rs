@@ -28,7 +28,7 @@ pub const FORMAT_VERSION: u32 = 2;
 pub const MAX_KEYS: usize = 16;
 /// The first eight bytes of a region: `RELHASH` in ASCII and a zero.
 const MAGIC: u64 = u64::from_le_bytes(*b"RELHASH\0");
-/// The fewest buckets a table has, as pg_batch chooses them.
+/// The fewest buckets a table has.
 pub(crate) const MIN_BUCKETS: u64 = 1024;
 /// The most buckets: the count stays below 2^32.
 pub(super) const MAX_BUCKETS: u64 = 1 << 31;

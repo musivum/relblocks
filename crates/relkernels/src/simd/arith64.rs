@@ -1,4 +1,4 @@
-//! Whole-word int8 addition and subtraction with overflow detection,
+//! Whole-word i64 addition and subtraction with overflow detection,
 //! written once over the primitives of [`Vectors`].
 //!
 //! Every lane is computed modulo 2^64 and stored; overflow is detected per
@@ -7,7 +7,7 @@
 //! raise. Neither set multiplies 64-bit lanes, so the multiplications and
 //! divisions of a word stay in the caller's lane loop. A word is `64 /
 //! LANES64` vectors, loaded alike from dense storage and from Datums,
-//! which hold an int8 whole.
+//! which hold an i64 whole.
 
 // Under Miri no set runs, so the tokens have no values, and the code that
 // the functions compiled for a set run on theirs cannot be reached.
@@ -107,7 +107,7 @@ fn dense<V: Vectors>(v: V, values: &[i64; 64]) -> impl Fn(usize) -> V::I64 + '_ 
     move |index| unsafe { v.load64(values, index) }
 }
 
-/// A loader of the vectors of a Datum block: a Datum holding an int8 is
+/// A loader of the vectors of a Datum block: a Datum holding an i64 is
 /// its bits.
 #[inline]
 #[cfg_attr(

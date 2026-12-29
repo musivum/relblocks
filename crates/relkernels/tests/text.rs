@@ -299,7 +299,7 @@ fn piece_reference(piece: Piece, string: &str) -> String {
 }
 
 /// A count or position of a piece: small, around the string's length, or
-/// an edge of int4.
+/// an edge of i32.
 fn count() -> BoxedStrategy<i32> {
     prop_oneof![3 => -15..=15, 1 => edge::<i32>()].boxed()
 }
@@ -342,7 +342,7 @@ fn pieces_match_the_characters() {
     });
 }
 
-/// A column of bpchar values: NULL, a value not in place, or bytes.
+/// A column of `char(n)` values: NULL, a value not in place, or bytes.
 struct Bpchars(Vec<Option<Option<Vec<u8>>>>);
 
 impl Strings for Bpchars {
@@ -384,7 +384,7 @@ fn bpchar_bytes() -> impl Strategy<Value = Vec<u8>> {
     vec(select(vec![b'a', b'b', b' ']), 0..6)
 }
 
-/// A bpchar column's equality and inequality with a scalar on either side
+/// A `char(n)` column's equality and inequality with a scalar on either side
 /// keep and set aside the same rows whether the scalar is prepared once or
 /// read row by row.
 #[test]
@@ -513,9 +513,9 @@ fn starts_with_and_sort_words_answer_each_selected_row() -> Result<()> {
     Ok(())
 }
 
-/// Equality and inequality of two columns of text and of bpchar, row by
+/// Equality and inequality of two columns of strings and of `char(n)`, row by
 /// row as a model says: a NULL leaves the rows, a value not in place goes
-/// to the rest, two strings are kept by their bytes, a bpchar's without
+/// to the rest, two strings are kept by their bytes, a `char(n)`'s without
 /// its trailing spaces.
 #[test]
 fn two_columns_compare_by_their_bytes() -> Result<()> {

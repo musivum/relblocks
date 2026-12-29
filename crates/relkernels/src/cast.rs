@@ -1,7 +1,7 @@
-//! Widening of int4 values to int8, as PostgreSQL's `int8(int4)` cast, and
-//! narrowing of int8 values to int4, as its `int4(int8)` cast.
+//! Widening of `i32` values to `i64`, and narrowing of `i64` values to
+//! `i32`, which fails for a value outside its range.
 //!
-//! Every selected non-NULL value is sign-extended into a dense int8
+//! Every selected non-NULL value is sign-extended into a dense i64
 //! result in the caller's buffers, with the output contract of the
 //! arithmetic: for every word with selected rows the kernel writes the
 //! word of `non_nulls` (the selected rows whose value is non-NULL) and the
@@ -24,7 +24,7 @@ use crate::BULK_MIN_ROWS;
 use crate::ops::ArithmeticError;
 use crate::simd::{Simd, Token};
 
-/// Widen the selected int4 values into `values` and `non_nulls`.
+/// Widen the selected i32 values into `values` and `non_nulls`.
 ///
 /// `values` and `non_nulls` have the batch's row count, and so must the
 /// column and the selection.
@@ -118,12 +118,12 @@ fn word_rows<C: ColumnReader<Value = i32>>(
     Ok(present)
 }
 
-/// Narrow the selected int8 values into `values` and `non_nulls`, with the
+/// Narrow the selected i64 values into `values` and `non_nulls`, with the
 /// output contract of [`int4_to_int8`]; a selected non-NULL value outside
-/// the int4 range fails the call, as PostgreSQL's cast fails.
+/// the i32 range fails the call, as a cast in PostgreSQL does.
 ///
-/// Row by row: the cast serves an explicit `bigint_column::int`, not the
-/// functions over an int4 and an int8, which widen instead.
+/// Row by row: it serves a cast a query names. A function over an `i32` and
+/// an `i64` widens the first instead.
 ///
 /// # Errors
 ///
@@ -145,7 +145,7 @@ fn word_rows<C: ColumnReader<Value = i32>>(
 /// assert_eq!(words, [0b1011]);
 /// // SAFETY: the mask marks the rows the kernel wrote.
 /// assert_eq!(unsafe { out[3].assume_init() }, i32::MAX);
-/// // The row past the int4 range fails once it is selected.
+/// // The row past the i32 range fails once it is selected.
 /// let all = RowMaskView::try_new(4, &[0b1111])?;
 /// assert!(int8_to_int4(&column, &all, &mut out, &mut RowMask::try_new(4, &mut words)?).is_err());
 /// # Ok::<(), anyhow::Error>(())

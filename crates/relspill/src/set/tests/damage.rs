@@ -58,7 +58,7 @@ const DEADLINE: Duration = Duration::from_secs(60);
 const CHUNK_BOUND: u64 = 16 << 20;
 
 /// A host whose values by reference begin with the count of the bytes
-/// after it, as a varlena of PostgreSQL begins with its length: a value
+/// after it, as a string of a database may begin with its length: a value
 /// ends inside its chunk when the chunk holds that many more.
 struct Lengths;
 
