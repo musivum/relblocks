@@ -197,10 +197,10 @@ fn write_lanes(chunk: &mut [u8], shape: &columns::Shape, columns: &PayloadColumn
 pub enum Value<'a> {
     /// SQL NULL: the word 0 and the column's NULL bit.
     Null,
-    /// A by-value Datum: the word itself.
+    /// A value of 8 bytes or fewer, kept in the word itself.
     Word(u64),
-    /// A by-reference value's bytes, copied into the values: the word is
-    /// their offset there.
+    /// The bytes of a value of a column by reference, of any length, copied
+    /// into the values: the word is their offset there.
     Bytes(&'a [u8]),
 }
 

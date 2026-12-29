@@ -14,7 +14,7 @@
 //!
 //! # The host's barrier
 //!
-//! The steps take of the host's barrier what PostgreSQL's gives:
+//! The steps ask this of the host's barrier; PostgreSQL's gives it:
 //!
 //! - an attach ([`Action::Attach`]) answers the phase the barrier is in;
 //! - an arrive and wait ([`Action::ArriveAndWait`]) returns once every
@@ -69,8 +69,7 @@
 //! participant that leaves while it probes, before its share of the outer
 //! side is done, as one whose plan wants no more rows does, says so in a
 //! [`StopWord`] first: the last one then returns no record without a
-//! mark, since the pairs of the rows left unprobed were never marked, as
-//! PostgreSQL's parallel hash join skips its unmatched rows then.
+//! mark, since the pairs of the rows left unprobed were never marked.
 //!
 //! The words in shared memory come to the crate as references: its host
 //! attaches the memory they lie in, and owns the unsafe code that makes a
@@ -111,7 +110,7 @@ pub const PROBE: u32 = 5;
 pub const FREE: u32 = 6;
 
 /// The phases of a round over one partition a shared table spilled, in its
-/// own barrier's numbering, as the core's batches of a parallel hash join
+/// own barrier's numbering, as PostgreSQL's batches of a parallel hash join
 /// have them: the participants that attach elect one, which makes the
 /// partition's index; all load its inner rows from the files and link
 /// them; all probe it with its outer rows and leave without waiting,

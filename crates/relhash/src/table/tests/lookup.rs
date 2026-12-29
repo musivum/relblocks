@@ -677,7 +677,7 @@ fn probe_rows(
     Ok((found, refs))
 }
 
-/// Where integer code breaks: both ends of int4, one step inside them,
+/// Where integer code breaks: both ends of i32, one step inside them,
 /// -1, 0 and 1.
 const EDGES: [i32; 7] = [i32::MIN, i32::MIN + 1, -1, 0, 1, i32::MAX - 1, i32::MAX];
 
@@ -1213,7 +1213,7 @@ fn an_append_checks_the_table_s_index() -> Result<()> {
 }
 
 /// `gather_key` gives each found row its record's word of a key and its
-/// NULL flag, an int4 and an int8 key alike; the rows outside the mask
+/// NULL flag, an i32 and an i64 key alike; the rows outside the mask
 /// keep their values, and a key past the table's keys is refused before
 /// any change.
 #[test]

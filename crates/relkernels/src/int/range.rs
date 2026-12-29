@@ -1,9 +1,9 @@
-//! The range of an arithmetic result. An int4 or int8 result has its
-//! type's own, which the width's operations check. A smallint lives in an
-//! int4 lane, sign-extended, so its arithmetic is the int4 one, and its
-//! result must also fall within -32768 to 32767: PostgreSQL's smallint
-//! operators fail with "smallint out of range" past it. The range is
-//! a type parameter of the driver, so that the int4 and int8 code, whose
+//! The range of an arithmetic result. An i32 or i64 result has its
+//! type's own, which the width's operations check. An i16 lives in an
+//! i32 lane, sign-extended, so its arithmetic is the i32 one, and its
+//! result must also fall within -32768 to 32767: past it the call fails
+//! with an error of its own ("smallint out of range"). The range is
+//! a type parameter of the driver, so that the i32 and i64 code, whose
 //! range checks nothing, stays the code it was.
 
 use crate::ops::ArithmeticError;
@@ -30,7 +30,7 @@ impl<T> Range<T> for Own {
     }
 }
 
-/// The smallint range, of int4 lanes.
+/// The range of i16, of i32 lanes.
 pub(crate) struct Smallint;
 
 impl Range<i32> for Smallint {

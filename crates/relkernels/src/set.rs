@@ -1,7 +1,7 @@
 //! Membership of integer values in a set of constants: `x IN (…)` and
-//! `x NOT IN (…)` over integer words (int2, int4, int8, date, timestamp,
-//! boolean), each value read as an int4 or an int8 ([`SetValue`]) and the
-//! constants given in its width.
+//! `x NOT IN (…)` over any type the caller keeps as an integer, a date, a
+//! timestamp or a boolean among them, each value read as an `i32` or an
+//! `i64` ([`SetValue`]) and the constants given in its width.
 //!
 //! A [`KeySet`] holds the constants sorted without repeats, as the caller
 //! prepares them once a plan. Where the target has the vector code and the
@@ -55,7 +55,7 @@ impl<'a, T: SetValue> KeySet<'a, T> {
         // same whatever its value. On x86-64 it makes a branch, and on an
         // Intel Core i5 with AVX2 a select there (`select_unpredictable`, a
         // `cmov`) cost a search up to 21 % more cycles, each step waiting
-        // for the load of its key (compare-jrOJVK, compare-HvMjlC). The
+        // for the load of its key. The
         // benchmark repeats its rows every call, so the predictor learns
         // even values in random order: a branch over values it cannot learn
         // was not measured.
@@ -71,20 +71,20 @@ impl<'a, T: SetValue> KeySet<'a, T> {
     }
 }
 
-/// A value a set's column holds, an int4 or an int8, compared with keys of
+/// A value a set's column holds, an i32 or an i64, compared with keys of
 /// its own width. The crate alone implements it.
 pub trait SetValue: Copy + Ord {
     /// At most this many keys are compared all in a whole word: from here
     /// on a search by halving costs a row less. Hidden: a bound measured
     /// on two machines, which may change or give way to a rule of more
     /// inputs, and no other crate reads it.
-    // Four int4 lanes go to a vector against two int8 lanes, so the int4
-    // bound is higher (measured on an M5 Pro: 60 int4 keys compared all 0.93
-    // of halving, 24 int8 keys 1.01, 60 int8 keys 1.21). On an Intel Core
+    // Four i32 lanes go to a vector against two i64 lanes, so the i32
+    // bound is higher (measured on an M5 Pro: 60 i32 keys compared all 0.93
+    // of halving, 24 i64 keys 1.01, 60 i64 keys 1.21). On an Intel Core
     // i5-1038NG7 with AVX2 the bounds hold at 16 selected rows a word: there
-    // 65 int4 keys compared all cost 0.96 to 1.03 of halving and 64 int8
+    // 65 i32 keys compared all cost 0.96 to 1.03 of halving and 64 i64
     // keys 2.2 to 2.3 times, though on full words they cost 0.23 to 0.27 and
-    // 0.51 to 0.57 (compare-5cYfxV, compare-VGt7XK).
+    // 0.51 to 0.57.
     #[doc(hidden)]
     const WORD_KEYS: usize;
 
@@ -252,7 +252,7 @@ mod tests {
             .collect()
     }
 
-    /// A value in a Datum word: an int4 in the low half, an int8 whole.
+    /// A value in a word of 64 bits: an i32 in the low half, an i64 whole.
     trait FromWord: SetValue + std::fmt::Debug {
         fn from_word(word: u64) -> Self;
     }
@@ -269,8 +269,8 @@ mod tests {
         }
     }
 
-    /// Values in Datum storage, whose high half beside an int4 holds
-    /// garbage as a Datum may.
+    /// Values in words of 64 bits, whose high half beside an i32 holds
+    /// garbage, as it may.
     struct Datums<T> {
         values: Vec<u64>,
         isnull: Vec<bool>,
@@ -414,7 +414,7 @@ mod tests {
                 );
                 (found, present)
             };
-            // An int4 value equals no key beyond its range: those are dropped.
+            // An i32 value equals no key beyond its range: those are dropped.
             let narrow_keys: Vec<i32> = keys
                 .iter()
                 .filter_map(|&key| i32::try_from(key).ok())

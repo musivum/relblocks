@@ -1,4 +1,4 @@
-//! Hashes of int4 keys for hash joins, grouping and partitioning: what they
+//! Hashes of i32 keys for hash joins, grouping and partitioning: what they
 //! are and what the calls write is in the text of [`hash`] and of
 //! [`hash_next`].
 //!
@@ -26,7 +26,7 @@ pub enum NullKeys {
     Group,
 }
 
-/// MurmurHash3's 32-bit finalizer, as PostgreSQL's `murmurhash32`: a
+/// MurmurHash3's 32-bit finalizer, PostgreSQL's `murmurhash32`: a
 /// bijection on `u32` with full avalanche.
 #[inline]
 pub fn murmurhash32(mut h: u32) -> u32 {
@@ -38,8 +38,9 @@ pub fn murmurhash32(mut h: u32) -> u32 {
     h
 }
 
-/// Fold the hash `b` of a further key into `a`, as PostgreSQL's
-/// `hash_combine`; invertible in `b` for a fixed `a`.
+/// Fold the hash `b` of a further key into `a`: `a ^ (b + 0x9e3779b9 +
+/// (a << 6) + (a >> 2))`, wrapping, PostgreSQL's `hash_combine`; invertible
+/// in `b` for a fixed `a`.
 #[inline]
 pub fn hash_combine(a: u32, b: u32) -> u32 {
     a ^ b
@@ -51,10 +52,11 @@ pub fn hash_combine(a: u32, b: u32) -> u32 {
 /// Hash the first key: `hashes[row]` for the selected rows and `valid` as
 /// the selection narrowed by the NULL policy ([`NullKeys`]).
 ///
-/// The hash of a key is [`murmurhash32`] of its value read as `u32`, which is
-/// not the hash of PostgreSQL's `hashint4`. [`hash_next`] adds each further
+/// The hash of a key is [`murmurhash32`] of its value read as `u32`, not a
+/// database's own hash of its type, such as PostgreSQL's `hashint4`.
+/// [`hash_next`] adds each further
 /// key, in their order, by [`hash_combine`]. The first is a bijection and the
-/// second invertible in its second argument, so for int4 keys without NULL
+/// second invertible in its second argument, so for i32 keys without NULL
 /// equal hashes of rows whose keys are equal but for the last prove the last
 /// equal too, and a caller need not compare it. A NULL that stays
 /// ([`NullKeys::Group`]) hashes as the key -1640531527 does, so a caller

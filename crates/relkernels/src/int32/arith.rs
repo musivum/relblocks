@@ -1,4 +1,4 @@
-//! int4 arithmetic with PostgreSQL's rules, producing a dense column: the
+//! `i32` arithmetic by PostgreSQL's rules, producing a dense column: the
 //! rules, the result and the errors are in the text of [`arith_scalar`].
 //!
 //! When the first word of the selection is full, selects at least a dozen
@@ -21,9 +21,10 @@ use anyhow::Result;
 use crate::ops::ArithOp;
 
 /// Compute `column op scalar` for the selected rows into `values` and
-/// `non_nulls`, with PostgreSQL's rules: division truncates toward zero, the
-/// remainder takes the dividend's sign, `x % -1` is 0, and a NULL operand
-/// makes a NULL result.
+/// `non_nulls`, by PostgreSQL's rules where engines differ: a result past
+/// the range of its type and a zero divisor are errors, division truncates
+/// toward zero, the remainder takes the dividend's sign, `x % -1` is 0,
+/// and a NULL operand makes a NULL result.
 ///
 /// `values` and `non_nulls` have the batch's row count, and so must the
 /// column and the selection. For every word with selected rows the kernel
@@ -36,7 +37,7 @@ use crate::ops::ArithOp;
 ///
 /// Different row counts fail before any mutation. A selected row without a
 /// result fails the whole call, with the outputs unspecified: past the range
-/// of int4, `i32::MIN / -1` too, with [`ArithmeticError::IntegerOutOfRange`],
+/// of i32, `i32::MIN / -1` too, with [`ArithmeticError::IntegerOutOfRange`],
 /// and by a zero divisor with [`ArithmeticError::DivisionByZero`], which
 /// `downcast_ref::<ArithmeticError>()` finds in the returned error. Rows
 /// with a NULL operand and rows outside the selection never fail. A reader
@@ -115,6 +116,6 @@ where
     crate::int::arith_columns::<_, crate::int::Own, _, _>(op, left, right, rows, values, non_nulls)
 }
 
-/// A whole-word operand of int4: the storage of a full prepared word, or a
+/// A whole-word operand of i32: the storage of a full prepared word, or a
 /// constant.
 pub(crate) type Side<'a> = crate::int::Side<'a, i32>;

@@ -1,4 +1,4 @@
-//! Comparisons of selected int4 values with a scalar, narrowing a row mask.
+//! Comparisons of selected i32 values with a scalar, narrowing a row mask.
 
 use crate::{ColumnReader, RowMask};
 use anyhow::Result;

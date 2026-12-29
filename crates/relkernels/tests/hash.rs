@@ -61,7 +61,7 @@ fn all_rows(nrows: usize) -> Vec<u64> {
     words
 }
 
-/// Values where the `hashint8` fold breaks: around the int4 range and the
+/// Values where the `hashint8` fold breaks: around the i32 range and the
 /// 32-bit halves, besides the edges of the type.
 fn fold_edges() -> BoxedStrategy<i64> {
     select(vec![
@@ -75,16 +75,16 @@ fn fold_edges() -> BoxedStrategy<i64> {
 }
 
 /// A key width under test: its kernels, the model of its hash and the
-/// values its tests draw. An int4 key hashes as its value read as `u32`, an
-/// int8 key as its `hashint8` fold, which agrees with the int4 on the int4
+/// values its tests draw. An i32 key hashes as its value read as `u32`, an
+/// i64 key as its `hashint8` fold, which agrees with the i32 on the i32
 /// range.
 trait Key: Int + From<i32> {
     /// What the model hashes for a non-NULL key.
     fn model_key(self) -> u32;
-    /// A small value as a key: the int4 as is, the int8 scaled by
-    /// `2^33 + 1`, past the int4 range with both halves in play.
+    /// A small value as a key: the i32 as is, the i64 scaled by
+    /// `2^33 + 1`, past the i32 range with both halves in play.
     fn spread(value: i32) -> Self;
-    /// The keys a property draws: values leaning to the edges, and for int8
+    /// The keys a property draws: values leaning to the edges, and for i64
     /// also the edges of the fold.
     fn keys() -> BoxedStrategy<Self>;
     /// The width's `hash`.
@@ -364,8 +364,8 @@ fn an_int8_in_int4_range_hashes_like_its_int4(small: &[i32]) -> Result<()> {
     }
     assert_eq!(narrow, broad, "one key and a chain of two");
     assert_eq!(narrow_words, broad_words);
-    // Mixed kinds in one chain: an int4 first key and an int8 second key
-    // hash as two int4 keys.
+    // Mixed kinds in one chain: an i32 first key and an i64 second key
+    // hash as two i32 keys.
     let mut mixed = vec![0; nrows];
     let mut mixed_words = vec![0; nrows.div_ceil(64)];
     let mut valid = RowMask::try_new(nrows, &mut mixed_words)?;

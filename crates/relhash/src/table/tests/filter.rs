@@ -5,7 +5,7 @@ use anyhow::Result;
 use super::*;
 use crate::table::testing::{Column, Keys};
 
-/// A table of `count` int4 keys 0, 3, 6, ... and a filter of its records.
+/// A table of `count` i32 keys 0, 3, 6, ... and a filter of its records.
 fn filtered_table(count: usize) -> Result<(OwnedTable, Vec<u64>)> {
     let keys: Vec<i32> = (0..count as i32).map(|key| key * 3).collect();
     let hashes: Vec<u32> = keys.iter().map(|&key| hash_i32(key)).collect();

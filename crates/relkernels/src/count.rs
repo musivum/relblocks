@@ -2,10 +2,10 @@
 //!
 //! A count uses no value: NULL rows are skipped and the rest are counted,
 //! so one kernel serves every width and every type whose column exposes
-//! its NULL flags, `count(int8)` and `count(text)` alike. `count(*)` is
+//! its NULL flags, integers and strings alike. A count of the NULLs too is
 //! [`RowMaskView::selected_count`]. When the first word of the selection is
 //! full, selects at least a dozen rows and the reader exposes its storage,
-//! the call counts whole words: the flags of a Datum block with vector code
+//! the call counts whole words: the flags of [`WordBlock::Datum`] by vector code
 //! (NEON on AArch64, AVX2 on x86-64 where the processor has it), the
 //! non-NULL bits of a dense block with a population count; otherwise it
 //! reads through [`ColumnReader::try_fold_selected`].

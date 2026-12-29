@@ -6,7 +6,7 @@
 )]
 #![deny(unsafe_code)]
 
-//! int4 and int8 arithmetic: every check is written once over [`Lane`] and
+//! i32 and i64 arithmetic: every check is written once over [`Lane`] and
 //! runs for both widths as `<check>_int4` and `<check>_int8`.
 
 use std::fmt::{Debug, Display};
@@ -42,7 +42,7 @@ trait Lane:
     const OUT_OF_RANGE: ArithmeticError;
     /// Two powers of two whose product is the first one past `MAX`.
     const PRODUCT_PAST_MAX: (Self, Self);
-    /// Semantics cases past the int4 range, so that a 32-bit slip shows.
+    /// Semantics cases past the i32 range, so that a 32-bit slip shows.
     const CASES_PAST_INT4: &'static [Case<Self>];
     /// The bits of the width.
     const BITS: u32;
@@ -126,7 +126,7 @@ impl Lane for i64 {
     const SENTINEL: Self = 0x5a5a_5a5a_5a5a_5a5a;
     const OUT_OF_RANGE: ArithmeticError = ArithmeticError::BigintOutOfRange;
     const PRODUCT_PAST_MAX: (Self, Self) = (1 << 32, 1 << 31);
-    /// A sum and a lane-by-lane product that fit int8 but not int4.
+    /// A sum and a lane-by-lane product that fit i64 but not i32.
     const CASES_PAST_INT4: &'static [Case<Self>] = &[
         (ArithOp::Add, 1 << 40, 1 << 40, Ok(1 << 41)),
         (ArithOp::Mul, 1 << 31, 1 << 31, Ok(1 << 62)),
@@ -207,7 +207,7 @@ fn int<T: Lane>(value: i32) -> T {
     T::from(value)
 }
 
-/// PostgreSQL's int4 and int8 arithmetic on i128, with its errors.
+/// PostgreSQL's i32 and i64 arithmetic on i128, with its errors.
 fn model<T: Lane>(op: ArithOp, a: T, b: T) -> Result<T, ArithmeticError> {
     let (a, b): (i128, i128) = (a.into(), b.into());
     let wide = match op {

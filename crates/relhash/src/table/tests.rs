@@ -141,7 +141,7 @@ fn reference(chunk: usize, byte: usize) -> u32 {
     ((chunk as u32) << UNIT_BITS) | (byte / 8) as u32
 }
 
-/// The int4 value whose hash the tests give a NULL key, as a grouping
+/// The i32 value whose hash the tests give a NULL key, as a grouping
 /// does; any value would do, since the hash is the caller's.
 const GROUP_KEY: i32 = 0x9e37_79b9_u32 as i32;
 
@@ -149,7 +149,7 @@ fn hash_i32(value: i32) -> u32 {
     murmurhash32(value as u32)
 }
 
-/// Some hash of an int8; the table takes whatever the caller computes.
+/// Some hash of an i64; the table takes whatever the caller computes.
 fn hash_i64(value: i64) -> u32 {
     murmurhash32((value as u64 ^ (value as u64 >> 32)) as u32)
 }
@@ -265,7 +265,7 @@ fn words(flags: &[bool]) -> Vec<u64> {
     words
 }
 
-/// Fold the hash `b` of a further key into `a`, as PostgreSQL's
+/// Fold the hash `b` of a further key into `a`, as `relkernels`'
 /// `hash_combine`.
 fn hash_combine(a: u32, b: u32) -> u32 {
     a ^ b
@@ -473,7 +473,7 @@ impl Blocks {
     }
 
     /// The (hash, next, key, payload) of every record of a chunk of
-    /// records of one int4 key and one payload word.
+    /// records of one i32 key and one payload word.
     fn records(&self, chunk: u32) -> Vec<(u32, u32, i64, u64)> {
         let base = self.bases[chunk as usize].cast::<u64>();
         // SAFETY: the used mark and the records below it lie in the block.
@@ -1324,7 +1324,7 @@ fn misaligned_or_odd_blocks_are_refused() {
 }
 
 /// Append the row of key 7 to chunk 0 of `chunks`, in a table of an
-/// int4 key and no payload, records of 24 bytes: the rows appended.
+/// i32 key and no payload, records of 24 bytes: the rows appended.
 fn append_one(chunks: Chunks<'_>) -> Result<usize> {
     let keys = [7];
     let column = IntKeys(&keys[..]);
@@ -1381,7 +1381,7 @@ fn chunks_past_the_limits_are_refused() {
     }
 }
 
-/// PostgreSQL's `murmurhash32`, as the int4 kernel hashes a key: any
+/// MurmurHash3's finalizer, as `relkernels` hashes an `i32` key: any
 /// hash would do, and this one keeps the rows of the tests in the
 /// partitions they always fell into.
 fn murmurhash32(mut h: u32) -> u32 {

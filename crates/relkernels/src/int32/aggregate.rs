@@ -1,13 +1,12 @@
-//! Aggregates over selected int4 values with PostgreSQL's NULL rules.
+//! Aggregates over selected `i32` values.
 //!
 //! NULL rows are skipped; [`crate::count::count`] counts the selected
-//! non-NULL rows of any type and `count(*)` is
-//! [`RowMaskView::selected_count`]. [`sum`] is the int8 sum of
-//! the int4 values and `None` without a non-NULL row; within one call it
-//! cannot overflow (at most 2^31 rows of magnitude at most 2^31), so overflow
-//! checking belongs to whoever adds calls together, where PostgreSQL raises
-//! `bigint out of range`. [`min`] and [`max`] are `None` without a non-NULL
-//! row.
+//! non-NULL rows of any type, and [`RowMaskView::selected_count`] all the
+//! selected rows, NULL or not. [`sum`] is the `i64` sum of the `i32` values and `None`
+//! without a non-NULL row; within one call it cannot overflow (at most
+//! 2^31 rows of magnitude at most 2^31), so overflow checking belongs to
+//! whoever adds the sums of calls together. [`min`] and [`max`] are `None`
+//! without a non-NULL row.
 //!
 //! When the first word of the selection is full, selects at least a dozen
 //! rows and the reader exposes its storage, the call aggregates whole words
@@ -24,8 +23,8 @@
 use crate::{ColumnReader, RowMaskView};
 use anyhow::Result;
 
-/// Sum the selected non-NULL values as int8, the type PostgreSQL gives a sum
-/// of int4, `None` without any.
+/// Sum the selected non-NULL values as `i64`, the width PostgreSQL gives
+/// this sum, or `None` without any.
 ///
 /// The caller gives at most 2^31 rows, whose sum always fits: the overflow
 /// of more is not checked.

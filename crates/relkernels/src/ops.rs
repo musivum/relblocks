@@ -25,7 +25,8 @@ pub enum CompareOp {
     Ge,
 }
 
-/// A binary integer operation, by PostgreSQL's rules.
+/// A binary integer operation, by PostgreSQL's rules: a result past the
+/// range of its type and a zero divisor are errors, and `x % -1` is 0.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ArithOp {
     /// `+`
@@ -40,17 +41,18 @@ pub enum ArithOp {
     Mod,
 }
 
-/// A result that integer arithmetic does not have, with the text
-/// PostgreSQL gives it.
+/// A result that integer arithmetic does not have. Its text is the one
+/// PostgreSQL gives, whose names of types `integer`, `bigint` and
+/// `smallint` are integers of 32, 64 and 16 bits.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ArithmeticError {
-    /// An int4 result does not fit.
+    /// An `i32` result does not fit.
     IntegerOutOfRange,
-    /// An int8 result does not fit.
+    /// An `i64` result does not fit.
     BigintOutOfRange,
     /// A zero divisor.
     DivisionByZero,
-    /// A smallint result does not fit. Last, so that the
+    /// An `i16` result does not fit. Last, so that the
     /// earlier variants keep their values in the code that returns them.
     SmallintOutOfRange,
 }

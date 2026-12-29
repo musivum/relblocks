@@ -1226,8 +1226,8 @@ pub(super) fn next_in_group<R: Region>(
 }
 
 /// For each row of `rows`, key `key` of the record at `refs[row]` into
-/// `values[row]` as the bits of its slot, an int4 sign-extended as its
-/// Datum is, and whether it is NULL into `nulls[row]`; other rows keep
+/// `values[row]` as the bits of its slot, the word the caller put in for
+/// the key, and whether it is NULL into `nulls[row]`; other rows keep
 /// their values.
 pub(super) fn gather_key<R: Region>(
     region: &R,

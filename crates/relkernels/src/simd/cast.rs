@@ -1,4 +1,4 @@
-//! Whole-word widening of int4 values into int8 lanes, written once over
+//! Whole-word widening of i32 values into i64 lanes, written once over
 //! the primitives of [`Vectors`].
 //!
 //! Every lane of the word is widened and stored, NULL and unselected
@@ -13,7 +13,7 @@ use std::mem::MaybeUninit;
 
 use super::{Simd, Vectors};
 
-/// The int4 values of a dense block widened into `out`.
+/// The i32 values of a dense block widened into `out`.
 #[inline]
 pub fn widen_dense(simd: Simd, values: &[i32; 64], out: &mut [MaybeUninit<i64>; 64]) {
     // SAFETY: the token proves that this processor runs the vector set of
@@ -21,7 +21,7 @@ pub fn widen_dense(simd: Simd, values: &[i32; 64], out: &mut [MaybeUninit<i64>; 
     unsafe { widen_dense_lanes(simd, values, out) }
 }
 
-/// The int4 values of a Datum block widened into `out`.
+/// The i32 values of a Datum block widened into `out`.
 #[inline]
 pub fn widen_datum(simd: Simd, values: &[u64; 64], out: &mut [MaybeUninit<i64>; 64]) {
     // SAFETY: as in widen_dense, for `widen_datum_lanes`.
@@ -60,7 +60,7 @@ unsafe fn widen_datum_lanes(simd: Simd, values: &[u64; 64], out: &mut [MaybeUnin
     store(simd, out, load);
 }
 
-/// Every group of int4 lanes sign-extended into two vectors of int8
+/// Every group of i32 lanes sign-extended into two vectors of i64
 /// lanes, stored in place.
 #[inline]
 #[cfg_attr(
@@ -76,7 +76,7 @@ fn store<V: Vectors>(v: V, out: &mut [MaybeUninit<i64>; 64], load: impl Fn(usize
     for group in 0..64 / V::LANES {
         let (low, high) = v.widen64(load(group));
         // SAFETY: `group` is below `64 / LANES`, and a group's lanes are
-        // two vectors of int8 lanes, so the lanes written end within the
+        // two vectors of i64 lanes, so the lanes written end within the
         // array; MaybeUninit<i64> has i64's layout.
         unsafe {
             v.store64(base.add(group * V::LANES), low);

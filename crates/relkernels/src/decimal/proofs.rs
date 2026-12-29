@@ -1,5 +1,5 @@
 //! Kani proofs of the arithmetic of integer sums: a term or a word's bulk
-//! sum of an int8 column, at scale 0, into a sum below the bound, of any
+//! sum of an i64 column, at scale 0, into a sum below the bound, of any
 //! count, at each scale a state may have. For every such state and term
 //! the sum never panics, takes the term exactly when the exact sum, the
 //! term rescaled to the state's scale, fits an `i128` and is below the
@@ -10,7 +10,7 @@
 
 use super::{Decimal, POWERS, SUM_BOUND, SUM_COUNT_MOST, Sum, below_bound};
 
-/// The most a word's bulk sum of an int8 column reaches in magnitude: 64
+/// The most a word's bulk sum of an i64 column reaches in magnitude: 64
 /// values of 2^63.
 const BULK_MOST: u128 = 64 << 63;
 

@@ -26,17 +26,17 @@ const OPS: [CompareOp; 6] = [
 ];
 
 /// One integer width under test: its values and its filter kernel. Every
-/// check below runs once for int4 (`i32`) and once for int8 (`i64`).
+/// check below runs once for i32 and once for i64.
 trait Width: Int + Ord + Display + From<i32> {
     /// Column values and scalars of the model sweep.
     const VALUES: &'static [Self];
 
     /// Values close to each other, so that every operator both keeps and
-    /// drops rows: -3 to 3, and for int8 also the same with a high half, so
+    /// drops rows: -3 to 3, and for i64 also the same with a high half, so
     /// that a 32-bit comparison would call them equal.
     fn near() -> BoxedStrategy<Self>;
 
-    /// `small` for int4; `small << 33` for int8, past the int4 range in the
+    /// `small` for i32; `small << 33` for i64, past the i32 range in the
     /// same order.
     fn spread(small: i32) -> Self;
 
@@ -70,7 +70,7 @@ impl Width for i32 {
 }
 
 impl Width for i64 {
-    /// Values on both sides of the int4 range, so that a 32-bit read would
+    /// Values on both sides of the i32 range, so that a 32-bit read would
     /// compare wrongly.
     const VALUES: &'static [i64] = &[i64::MIN, -(1 << 40), -42, -1, 0, 1, 42, 1 << 40, i64::MAX];
 

@@ -13,7 +13,7 @@ use crate::table::{Batch, batch, init};
 
 /// A table over loom's atomics for the models of participants that share
 /// one: chunks of their own to append to, an index one of them makes,
-/// then links and probes. Its records have one int4 key, whose value is
+/// then links and probes. Its records have one i32 key, whose value is
 /// also their 8-byte payload, and every key hashes to one bucket, so that
 /// the participants race for its head.
 pub struct ModelTable(LoomRegion);

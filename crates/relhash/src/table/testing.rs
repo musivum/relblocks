@@ -22,7 +22,7 @@ pub(crate) fn refusal<T, E: Into<anyhow::Error>>(
     Some((error.kind(), error.rule()))
 }
 
-/// One key of int4 values with no NULL: the keys of the table's own tests
+/// One key of i32 values with no NULL: the keys of the table's own tests
 /// and of its loom model, which read no columns.
 pub(crate) struct IntKeys<'a>(pub(crate) &'a [i32]);
 
@@ -53,7 +53,7 @@ pub(crate) struct Column {
 
 #[cfg(test)]
 impl Column {
-    /// A column of `values`, int4 or int8 alike, NULL where `non_null`
+    /// A column of `values`, i32 or i64 alike, NULL where `non_null`
     /// has no bit.
     pub(crate) fn new<T: Copy + Into<i64>>(values: &[T], non_null: Option<&[u64]>) -> Self {
         Self {

@@ -4,7 +4,7 @@
 //! while the keys go by, each key broadcast once a pass; a pass is packed
 //! into bits a quarter of the word at a time.
 //!
-//! A pass is 32 rows of int4 values or 16 of int8 ones on every set: eight
+//! A pass is 32 rows of i32 values or 16 of i64 ones on every set: eight
 //! vectors on NEON and four on AVX2, whose vectors are twice as wide and
 //! whose registers half as many.
 
@@ -16,7 +16,7 @@ use core::array;
 
 use super::{Simd, Vectors};
 
-/// Rows of a pass of int4 values.
+/// Rows of a pass of i32 values.
 const PASS: usize = 32;
 
 /// The most vectors a pass holds, on the set with the narrowest ones.
@@ -31,7 +31,7 @@ pub fn set_dense(simd: Simd, values: &[i32; 64], keys: &[i32]) -> u64 {
     unsafe { dense_lanes(simd, values, keys) }
 }
 
-/// Rows of a Datum block whose int4 value is one of `keys`, NULL rows
+/// Rows of a Datum block whose i32 value is one of `keys`, NULL rows
 /// included as above.
 #[inline]
 pub fn set_datum(simd: Simd, values: &[u64; 64], keys: &[i32]) -> u64 {
@@ -39,7 +39,7 @@ pub fn set_datum(simd: Simd, values: &[u64; 64], keys: &[i32]) -> u64 {
     unsafe { datum_lanes(simd, values, keys) }
 }
 
-/// Rows of a dense block of int8 values that are one of `keys`, NULL rows
+/// Rows of a dense block of i64 values that are one of `keys`, NULL rows
 /// included as above.
 #[inline]
 pub fn set_dense64(simd: Simd, values: &[i64; 64], keys: &[i64]) -> u64 {
@@ -47,12 +47,12 @@ pub fn set_dense64(simd: Simd, values: &[i64; 64], keys: &[i64]) -> u64 {
     unsafe { lanes64(simd, values, keys) }
 }
 
-/// Rows of a Datum block whose int8 value is one of `keys`, NULL rows
+/// Rows of a Datum block whose i64 value is one of `keys`, NULL rows
 /// included as above.
 #[inline]
 pub fn set_datum64(simd: Simd, values: &[u64; 64], keys: &[i64]) -> u64 {
     // SAFETY: `[u64; 64]` and `[i64; 64]` have the same size and alignment,
-    // and every bit pattern is valid for both: a Datum holding an int8 is
+    // and every bit pattern is valid for both: a Datum holding an i64 is
     // its bits.
     let values = unsafe { &*values.as_ptr().cast::<[i64; 64]>() };
     // SAFETY: as in set_dense, for `lanes64`.
@@ -111,7 +111,7 @@ unsafe fn lanes64(simd: Simd, values: &[i64; 64], keys: &[i64]) -> u64 {
     set64(simd, values, keys)
 }
 
-/// Two passes of int4 lanes, each packed as two quarters.
+/// Two passes of i32 lanes, each packed as two quarters.
 #[inline]
 #[cfg_attr(
     all(target_arch = "aarch64", not(miri)),
@@ -143,7 +143,7 @@ fn set32<V: Vectors>(v: V, load: impl Fn(usize) -> V::I32, keys: &[i32]) -> u64 
     bits
 }
 
-/// Four passes of int8 lanes, each a quarter of the word.
+/// Four passes of i64 lanes, each a quarter of the word.
 #[inline]
 #[cfg_attr(
     all(target_arch = "aarch64", not(miri)),

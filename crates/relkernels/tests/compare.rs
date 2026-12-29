@@ -25,7 +25,7 @@ const OPS: [int32::CompareOp; 6] = [
 /// values its columns draw.
 trait Width: Int + Ord {
     /// Values close to each other, so that every operator both keeps and
-    /// drops rows: -3 to 3, and for int8 also the same with a high half, so
+    /// drops rows: -3 to 3, and for i64 also the same with a high half, so
     /// that a 32-bit comparison would call them equal.
     fn near() -> BoxedStrategy<Self>;
 

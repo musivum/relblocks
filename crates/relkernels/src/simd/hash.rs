@@ -6,7 +6,7 @@
 //! mask, NULL lanes take the group key `0x9e3779b9` as their value, which
 //! gives them the group policy's fixed hash; without one, their lanes hold
 //! meaningless values that the caller's valid mask excludes. A key's 32
-//! bits are held in int4 lanes: their products, sums and xors are those of
+//! bits are held in i32 lanes: their products, sums and xors are those of
 //! unsigned lanes, and a shift right shifts zeros in.
 
 // Under Miri no set runs, so the tokens have no values, and the code that

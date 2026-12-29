@@ -32,7 +32,7 @@
 /// a condition needs the token), and the token taken in the branch,
 /// `if let Some(neon) = neon && bulk`. An `Option` combinator or a let
 /// chain in the decision itself changed the machine code of the NEON
-/// paths (`tessera-bench --disasm --target aarch64-apple-darwin`).
+/// paths.
 pub(crate) trait Token: Copy {
     /// The token, where the processor runs its set; `None` elsewhere.
     fn get() -> Option<Self>;

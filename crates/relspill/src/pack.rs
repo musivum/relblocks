@@ -3,7 +3,7 @@
 //! A table's record in memory is built for linking and probing, not for
 //! storage: the reference of the next record of its bucket means nothing
 //! on disk, its length is the same in every record, NULL bits are mostly
-//! zero, and an `int4` key or value takes a slot of 8 bytes. A chunk of
+//! zero, and an `i32` key or value takes a slot of 8 bytes. A chunk of
 //! records is a used mark and then records of one length; packing looks
 //! at them as lanes of 4 bytes, the same lane of every record together,
 //! and stores each lane at the width its values need in this chunk:
@@ -408,7 +408,7 @@ mod tests {
 
     #[test]
     fn a_join_record_of_int4_packs_to_twelve_bytes() {
-        // Hash, key low half, NULL-bits word zero, an int4 value.
+        // Hash, key low half, NULL-bits word zero, an i32 value.
         let len = RECORD_HEADER + KEY_SLOT + 16;
         let original = chunk(1000, len, |record, lane| match lane {
             HASH => (record as u32).wrapping_mul(2_654_435_761),

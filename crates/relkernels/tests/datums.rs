@@ -6,12 +6,12 @@
 )]
 #![deny(unsafe_code)]
 
-//! The kernels over a column of PostgreSQL Datums: a word of 64 bits
+//! The kernels over a column that keeps a word of 64 bits
 //! and a NULL flag for each row, which the column hands over whole as
 //! [`WordBlock::Datum`]. Each kernel's answer from the whole words is
 //! compared with its answer from the same column read row by row, or
-//! with the answer worked out here. An int4 lives in the low 32 bits of
-//! its Datum, and the high bits hold garbage; a NULL row holds a value
+//! with the answer worked out here. An i32 lives in the low 32 bits of
+//! its word, and the high bits hold garbage; a NULL row holds a value
 //! that would change the answer. So a kernel that reads the wrong bits,
 //! the wrong lanes or a NULL row's value fails. The whole words are
 //! taken only where the target has a vector set: without one both sides
@@ -32,7 +32,7 @@ use relkernels::{int32, int64};
 /// Two full words: the first decides that a kernel takes whole words.
 const NROWS: usize = 128;
 
-/// Garbage above the 32 bits of an int4.
+/// Garbage above the 32 bits of an i32.
 const HIGH: u64 = 0xdead_beef << 32;
 
 /// The NULL rows, different in each quarter of a word.
@@ -125,7 +125,7 @@ fn is_null(row: usize) -> bool {
     NULLS[row / 64] >> (row % 64) & 1 == 1
 }
 
-/// The int4 of a row, between -1001 and 1001; a NULL row holds an edge
+/// The i32 of a row, between -1001 and 1001; a NULL row holds an edge
 /// of the type instead.
 fn int4(row: usize) -> i32 {
     match (is_null(row), row % 2) {
@@ -140,7 +140,7 @@ fn divisor(row: usize) -> i32 {
     (row % 13) as i32 + 2
 }
 
-/// The int4 Datums of `value`, whole or by rows.
+/// The i32 Datums of `value`, whole or by rows.
 fn int4s(value: fn(usize) -> i32, whole: bool) -> Datums<i32> {
     let words = (0..NROWS)
         .map(|row| u64::from(value(row) as u32) | HIGH)
@@ -148,8 +148,8 @@ fn int4s(value: fn(usize) -> i32, whole: bool) -> Datums<i32> {
     Datums::new(words, (0..NROWS).map(is_null).collect(), whole)
 }
 
-/// The int8 Datums: values beyond the range of an int4, and the edges
-/// of int8 in the NULL rows.
+/// The i64 Datums: values beyond the range of an i32, and the edges
+/// of i64 in the NULL rows.
 fn int8s(whole: bool) -> Datums<i64> {
     let words = (0..NROWS)
         .map(|row| match (is_null(row), row % 2) {
@@ -188,7 +188,7 @@ fn a_count_of_datums_counts_the_selected_rows_that_are_not_null() -> Result<()> 
 }
 
 /// Sums and extremes of whole words of Datums add up the selected rows
-/// that are not NULL, each read from its low bits for an int4.
+/// that are not NULL, each read from its low bits for an i32.
 #[test]
 fn sums_and_extremes_of_datums_are_those_of_their_rows() -> Result<()> {
     let (whole, by_rows) = (int4s(int4, true), int4s(int4, false));
@@ -280,7 +280,7 @@ fn a_filter_of_datums_passes_the_rows_whose_value_passes() -> Result<()> {
 }
 
 /// Widening whole words of Datums writes each selected non-NULL row's
-/// int4, read from the low bits, and marks those rows alone.
+/// i32, read from the low bits, and marks those rows alone.
 #[test]
 fn widened_datums_are_the_int4s_of_their_rows() -> Result<()> {
     let widened = |column: &Datums<i32>, rows: &RowMaskView<'_>| -> Result<_> {
@@ -310,8 +310,8 @@ fn widened_datums_are_the_int4s_of_their_rows() -> Result<()> {
     Ok(())
 }
 
-/// The lanes that whole words of Datums compute one by one, an int4
-/// division by a column and an int8 product, read each Datum as its
+/// The lanes that whole words of Datums compute one by one, an i32
+/// division by a column and an i64 product, read each Datum as its
 /// width does.
 #[test]
 fn arithmetic_lane_by_lane_reads_each_datum_as_its_width() -> Result<()> {
@@ -358,7 +358,7 @@ fn arithmetic_lane_by_lane_reads_each_datum_as_its_width() -> Result<()> {
     Ok(())
 }
 
-/// A set of int8 keys finds them in whole words of either storage, in
+/// A set of i64 keys finds them in whole words of either storage, in
 /// every quarter, at other rows in each, and at both lanes of a vector
 /// of two.
 #[test]

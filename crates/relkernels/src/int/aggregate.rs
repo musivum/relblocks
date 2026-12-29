@@ -1,5 +1,5 @@
 //! The drivers of the aggregates over selected integer values: the least
-//! and the greatest of both widths, and the loop the int4 sum shares.
+//! and the greatest of both widths, and the loop the i32 sum shares.
 
 use crate::{ColumnReader, RowMaskView, WordBlock};
 use anyhow::Result;
