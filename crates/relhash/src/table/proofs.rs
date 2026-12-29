@@ -1509,7 +1509,8 @@ fn a_cleared_key_from_any_cursor_stays_in_its_blocks() {
 
 /// A piece of a regrowth from a cursor of any two words over any blocks:
 /// every read and write stays inside the blocks. Its new index is new, so
-/// the pieces of the records refuse it; the harness below takes them.
+/// the pieces of the records refuse it: that they link the records right is
+/// shown by the tests, `a_regrowth_in_pieces_is_the_model` among them.
 #[kani::proof]
 #[kani::unwind(4)]
 fn a_regrowth_from_any_cursor_stays_in_its_blocks() {
