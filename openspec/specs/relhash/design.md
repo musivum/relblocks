@@ -11,13 +11,13 @@ table is made of, how a batch of rows goes in and how it is looked up,
 how a caller reaches its payloads, how the table grows, and how several
 processes use one table at once. Then it explains what the crate gives a
 caller to keep beside the table: partitions when the table spills, a
-Bloom filter of its keys, and the marks of a RIGHT or FULL join. Last,
-it explains how a call fails, and what shows that bytes which are not a
-table give an error and never a crash. The exact bytes, limits and rules
-are written once, in the documentation of the crate's items, which the
-crate's spec, [spec.md](spec.md) next to this page, links to. Where this
-page leans on a rule, it links to the source file whose documentation
-states it.
+Bloom filter of its keys, and the marks of a RIGHT or FULL join. It
+shows how a call over a whole table runs in pieces. Last, it explains
+how a call fails, and what shows that a call over any bytes ends and
+never crashes. The exact bytes, limits and rules are written once, in
+the documentation of the crate's items, which the crate's spec,
+[spec.md](spec.md) next to this page, links to. Where this page leans on
+a rule, it links to the source file whose documentation states it.
 
 ## Background: keys, hashes, buckets, chains
 
@@ -1231,6 +1231,143 @@ orders, by a barrier. The loom model marks records of one word from two
 participants, and a negative test shows that a plain read and write
 loses marks.
 
+## A pass over a whole table, in pieces
+
+Most calls work on one batch of rows, but some walk the whole table.
+Five of these can stop on the way: the regrowth into a larger index, the
+clearing of a key, the filling of a Bloom filter, the shared build of
+one, and the scan of the records. A caller answers a request to cancel,
+or gives its thread to another query, only between two calls. A regrowth
+of a table of 2 GB takes 1.5 s, and in one call it would keep both
+waiting for all of it. The walk over the marks of a RIGHT or FULL join
+has no such form yet.
+
+So each of them has a form that does one bounded **piece** a call. Where
+it stands is a **cursor**, a few words that the caller keeps between two
+calls: a `Pass` for the first four, a `Cursor` for the scan. The first
+four in one call are their pieces repeated to the end. `scan`, the scan
+in one call, is `scan_piece` repeated until its output is full or no
+chunk is left. So the two forms of a call cannot come to differ, and
+there is one walk to prove.
+
+```
+ the caller                          relhash
+ ----------                          -------
+ cursor at the start      ------>    one piece: up to a bound of
+                          <------    records; the cursor moved on
+ a cancel? another query?
+                          ------>    the next piece, from the cursor
+                          <------    ...
+                          <------    the end, and the pass's result
+```
+
+The first four go through these phases in this order, each through those
+it needs:
+
+1. **Check.** The headers of the chunks, at most 4,096 a piece, all
+   before any change, so that a wrong chunk fails the pass with the
+   table as it was.
+2. **Claim**, for a shared filter. One participant builds it; one that
+   comes later ends its pass, having built nothing.
+3. **Zero**, for a new index and for a filter that is not shared. It is
+   cleared in one piece whatever its size.
+4. **Records.** At most 4,096 records of one chunk a piece; a chunk
+   without records is a piece of its own. A regrowth links each record
+   into its bucket, and may walk the bucket's chain for it.
+5. **Publish**, for a shared filter. A store with release makes it
+   ready, once every record is in.
+
+The two bounds come from counts on an Apple M5 Pro over a table of 2 GB,
+against a goal of 3 million cycles a piece, somewhat under a
+millisecond. The longest piece of records, a regrowth's, took 0.64
+million, and the longest piece of the check 1.05 million. The clearing
+of the new index took 11.9 million, or 3 ms, as a fill of as many words
+does, and it grows with the index. That is over the goal, and accepted:
+at this size a cancel waits 3 ms there and not 1.5 s.
+
+What may run between two pieces, and what a pass left half done leaves,
+by an error or by its caller, is a rule of each call:
+
+- One that stops in its check has changed nothing.
+- **The regrowth**
+  ([`TableMut::regrow_piece`](../../../crates/relhash/src/table/mod.rs)):
+  no other call uses the table. Left half done, it leaves a table that
+  no call may use, since some links already belong to the new index.
+- **The clearing of a key** (`TableMut::clear_key_piece`): no other call
+  uses the table. Left half done, it leaves the key cleared in the
+  records it reached, those of a failed piece before the fault among
+  them.
+- **The filling of a filter** (`Table::bloom_piece`): no call changes
+  the table or the filter's words. A filter left half done is not
+  probed.
+- **The shared build** (`Table::try_build_bloom_piece`): no one changes
+  the table, and the other participants may read it. They find the
+  filter not ready and go on without it. A builder that stops after its
+  claim leaves a filter that is never ready; before the claim, another
+  participant can still build it.
+
+**The scan in pieces**, `TableMut::scan_piece`, reads one chunk a call,
+and no header of another. It stops at the end of the chunk or when the
+caller's output is full:
+
+- `Some(count)`: that many references were written, and the cursor says
+  where the next piece starts. A count of 0 is a chunk that has no more
+  records.
+- `None`: no chunk is left, and the scan is over. The clearing of a key
+  and the shared build answer `None` for the opposite, a pass not done
+  yet, since they have a result only at their end. A piece of the scan
+  has one every time, so its `None` is the end, as an iterator's is.
+
+The count alone could not serve. A 0 from `scan` means the end; a piece
+gives 0 for an empty chunk, and a caller would stop before the chunks
+behind it. Three choices follow from one walk for both scans:
+
+- `scan` works over a copy of the cursor and stores it when it succeeds,
+  so an error in a later chunk leaves the caller's cursor as it was.
+- When the output fills with the last record of a chunk, the cursor
+  stays at the end of that chunk. The next piece gives `Some(0)` and
+  moves on.
+- The chunk after the last is the end, at any place where a record could
+  start, not only at the first. A cursor further on is a wrong call.
+
+A scan with a cursor of its own was refused: it would be a second walk
+of the same records to prove and to keep in step. A scan writes nothing,
+so it may be left at any piece. Between two pieces the caller appends no
+record, since one appended behind the cursor would be missed.
+
+What shows it:
+
+- Proofs by Kani, a tool that checks a function for every input within
+  bounds, compare, over small tables, the pieces with models written
+  apart from the code, and show that a piece from a cursor of any value
+  stays inside its blocks. The model of a filter takes the bits of a
+  hash from the code; a test in `tests/filter.rs` holds them against the
+  rule.
+- Proofs show too that a pass and a scan end. Each takes a piece for
+  each chunk, one more each time the bound of a piece is reached, and a
+  few for the other phases and the end; `Pass::most_pieces` and the
+  documentation of `scan_piece` give the counts.
+- The links of a regrowth's records are in no proof: the proofs that
+  took them ran past the time CI gives one. Tests take them, in whole
+  regrowths and from cursors of random values, and run under Miri too,
+  which checks every access to memory.
+- The results of whole passes are compared with models by tests, not by
+  proofs: a proof of one whole pass ran past half an hour.
+- A test gives equal tables to each pass in one call and to its pieces,
+  and compares every byte of the tables and the filters after each.
+
+The loop of a cleared key compiles as it did before the pass had pieces.
+In the regrowth's loop the walk down a chain is one instruction longer,
+47 against 46, and the link of a record into its bucket three shorter,
+42 against 45; four forms of the code were tried, and this one was
+taken. The scan's loop over records keeps its instructions; `scan` calls
+`scan_piece` once for each fill of the output and each chunk.
+
+A caller that proves code of its own over the scan, such as a sort in
+pieces, may assume the proof's model of a scan. The model is in
+`proofs.rs`, not in the crate's API, so the caller keeps its copy in
+step.
+
 ## Errors of two kinds
 
 A call that refuses returns an `Error`: the rule it found broken, who
@@ -1630,6 +1767,8 @@ interfaces it touched.
 - `crates/relhash/src/table/writer.rs`: the calls of one
   writer, the lookup by partition, the cursors by reference, the
   pointers to payloads and the merge by a rule
+- `crates/relhash/src/table/pass.rs`: a pass over a whole table in
+  pieces: its cursor, its phases and their bounds
 - `crates/relhash/src/table/keys.rs`: the keys of a batch, a
   word of rows at a time
 - `crates/relhash/src/table/owned.rs`: the table that owns its
@@ -1646,8 +1785,9 @@ interfaces it touched.
   participants
 - `crates/relhash/src/table/testing.rs`: the keys of the table's own
   tests and loom models
-- `crates/relhash/src/table/proofs.rs`: the proofs by Kani of the
-  checks of the trust points, the partitions, the filter and the marks
+- `crates/relhash/src/table/proofs.rs`: the proofs by Kani of the checks
+  of the trust points, the partitions, the filter, the marks and the
+  passes in pieces, with the models of a pass and of a scan
 - `crates/relhash/src/table/tests/`: the crate's tests by topic, the
   matrices of damage and of wrong arguments, and their shared world
 - `crates/relhash/fuzz/`: the fuzz targets, a crate of their own outside
@@ -1694,23 +1834,29 @@ interfaces it touched.
   memory, and leaves the blocks as they were when it checks the
   argument before its first row. A test there finds a case for every
   rule of the crate.
+- `crates/relhash/src/table/tests/pass.rs`: each pass in pieces against
+  a model, against the same pass in one call, and from random cursors;
+  the scan in pieces is in `crates/relhash/src/table/tests/records.rs`.
 - The unit tests in `crates/relhash/src/table/marks.rs`: the
   words of the marks, and the records and cursors a walk refuses.
 - `crates/relhash/src/table/loom/`, run by `make rust-loom`: links into
   one bucket by several participants, a probe beside a link, a shared
-  filter built and read, and a filter and marks set by several
-  participants, with the negative tests of the orders.
-- The proofs in `crates/relhash/src/table/proofs.rs`, run by
-  `cargo kani -p relhash`: the checks of the header, a reference, a
-  used mark, the record count, a partition, the filter and the marks
-  keep every read inside its block and cannot panic, for every value.
+  filter built, whole and in pieces, and read, and a filter and marks
+  set by several participants, with the negative tests of the orders.
+- The proofs in `crates/relhash/src/table/proofs.rs`, run by `cargo kani
+  -p relhash`: the checks of the header, a reference, a used mark, the
+  record count, a partition, the filter and the marks keep every read
+  inside its block and cannot panic, for every value; a piece of a pass
+  and of a scan does what its model says, and each ends within its most
+  pieces.
 - The fuzz targets in `crates/relhash/fuzz/`, run by cargo-fuzz under
   AddressSanitizer: `damaged` builds a table from the fuzzer's bytes,
-  damages it where they choose and runs the calls they choose;
-  `arguments` gives the calls of a valid table any references, chunks,
-  places, partitions and steps. CI runs each for a minute on a pull
-  request and for twenty minutes every night
-  (`.github/workflows/fuzz.yml`), and for longer when started by hand.
+  damages it where they choose and runs the calls they choose, those in
+  pieces from cursors of any value among them; `arguments` gives the
+  calls of a valid table any references, chunks, places, partitions and
+  steps. CI runs each for a minute on a change of the crate and for
+  twenty minutes every night (`.github/workflows/fuzz.yml`), and for
+  longer when started by hand.
 - `crates/relhash/src/table/tests/counts.rs`: the mix and the places of
   a hash against the documented layout, estimates never below the adds,
   probes under each floor, keys of one row marked rarely, sizes and
