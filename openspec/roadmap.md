@@ -12,23 +12,30 @@ undone comes back here as a new entry. What the crates promise is in
 ### relhash-counts-boundary
 
 The boundary of `relhash` past its tables. Opened when the filters of
-counts crossed it beside the forecast of `relhash`'s contract.
+counts crossed it beside the forecast of `relhash`'s contract; the calls
+in pieces are past that forecast too.
 
 - **What:** Find whether the crate still holds one part: its tables,
-  their Bloom filter and marks are keyed by the records of a table;
-  the filters of counts take any caller's hashes and no table. Split
-  them where they share nothing but the crate's masks of rows, its
-  errors and its prefetch, before the next change of either adds to
-  it.
+  their Bloom filter and marks are keyed by the records of a table; the
+  filters of counts take any caller's hashes and no table. Split them
+  where they share nothing but the crate's masks of rows, its errors and
+  its prefetch, before the next change of either adds to it. Weigh with
+  it whether each walk of a table needs both a call that runs to the end
+  and one in pieces.
 - **Why:** The rules of contracts: a change that touches a part its
   forecast did not name opens an entry for simplifying that part,
   naming the boundary it crossed.
 - **Known:** The forecast named a hint, keys of more kinds and the
   removal of records; the filters of counts are a module of their own,
   `table::counts`, whose public API grew by six calls, three constants
-  and a rule of its errors. They share with the table the masks of
-  rows, the asks of memory and the crate's errors, and with the Bloom
-  filter the idea and the proofs. The forecast now names wider counters.
+  and a rule of its errors. They share with the table the masks of rows,
+  the asks of memory and the crate's errors, and with the Bloom filter
+  the idea and the proofs. The forecast now names wider counters. The
+  calls in pieces, a module of their own, `table::pass`, and a scan that
+  stops at the end of a chunk, grew the public API by five calls, their
+  cursor, two constants and a rule of its errors. They walk a table, so
+  they do not ask for a split, but each such walk now has two public
+  calls. The forecast now names them too.
 - **Depends on:** nothing.
 - **Capabilities:** relhash
 - **Size:** small.

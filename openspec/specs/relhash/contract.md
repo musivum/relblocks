@@ -127,6 +127,14 @@ or a byte that counts by steps, touch the module of the filters of
 counts and its sizes: no table, no other filter and no format. Its
 host's side is the host's own forecast.
 
+### Another call in pieces
+One more call that walks a whole table, such as the walk over the marks
+of a RIGHT or FULL join, gains a form that does one bounded piece a
+call. It touches the module of the passes, that of the call, their
+proofs and the public API: no format, and no source of a host that keeps
+the call in one piece. That call becomes a loop over its pieces, so the
+machine code of a host is reviewed.
+
 ### Removing records
 Records are only appended. Removing them by one writer touches the
 crate's calls of one writer, its chunks, which gain free places, the one
