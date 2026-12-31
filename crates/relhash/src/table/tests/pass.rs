@@ -388,28 +388,22 @@ fn a_pass_in_one_call_is_its_pieces() -> Result<()> {
                 "{what}: the groups"
             );
 
-            let cleared = whole_table.clear_key(0)?;
-            let count = in_pieces(|pass| Ok(pieces_table.clear_key_piece(0, pass)?))?;
-            ensure!(
-                cleared == count && count == nrows as u64,
-                "{what}: the counts"
-            );
-            ensure!(
-                whole_table.stats() == stats,
-                "{what}: a cleared key's index"
-            );
             ensure!(indexes[0] == indexes[1], "{what}: the new indexes");
             let after = table_words(&mut whole);
             ensure!(
                 table_words(&mut pieces) == after,
-                "{what}: the cleared tables"
+                "{what}: the regrown chunks"
             );
             ensure!(after.0 == before.0, "{what}: the old index");
 
             // The index of a cleared key, of equal tables whose own it is.
             let (mut whole, mut pieces) = (table_of(nrows, empty)?, table_of(nrows, empty)?);
-            whole.table_mut()?.clear_key(0)?;
-            in_pieces(|pass| Ok(pieces.table_mut()?.clear_key_piece(0, pass)?))?;
+            let cleared = whole.table_mut()?.clear_key(0)?;
+            let count = in_pieces(|pass| Ok(pieces.table_mut()?.clear_key_piece(0, pass)?))?;
+            ensure!(
+                cleared == count && count == nrows as u64,
+                "{what}: the counts"
+            );
             let after = table_words(&mut whole);
             ensure!(table_words(&mut pieces) == after, "{what}: a key cleared");
             ensure!(after.0 == before.0, "{what}: the index of a cleared key");
