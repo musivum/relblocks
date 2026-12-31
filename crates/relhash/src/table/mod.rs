@@ -871,10 +871,10 @@ impl<'a> TableMut<'a> {
     /// One piece of [`Self::clear_key`] at `pass`, as [`Pass`] says: the
     /// count of records once the pass is done, `None` before. Between two
     /// pieces no other call uses the table. A pass left half done, by an
-    /// error or by its caller, leaves the key cleared in the records of
-    /// the pieces done and as it was in the others; its check of the
-    /// chunks comes before any change, so a wrong chunk fails it with the
-    /// table as it was.
+    /// error or by its caller, leaves the key cleared in the records it
+    /// reached, those of a failed piece before the fault among them, and as
+    /// it was in the others; its check of the chunks comes before any
+    /// change, so a wrong chunk fails it with the table as it was.
     ///
     /// # Errors
     ///
