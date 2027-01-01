@@ -11,6 +11,14 @@ its errors' texts were PostgreSQL's. What each function computes is as
 before. The compiler finds every place to change but the ones that read
 the text of an error.
 
+### Changed
+
+- The casts and the conversions of decimals name Rust's types:
+  - `cast::int4_to_int8` is `cast::i32_to_i64`;
+  - `cast::int8_to_int4` is `cast::i64_to_i32`;
+  - `decimal::to_int4` is `decimal::to_i32`;
+  - `decimal::to_int8` is `decimal::to_i64`.
+
 ## 0.1.0
 
 The first version on crates.io.

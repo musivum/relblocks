@@ -11,7 +11,7 @@ use std::mem::MaybeUninit;
 use anyhow::Result;
 use edgecases::{Int, flags, integer, nrows, property, values, words};
 use proptest::prelude::*;
-use relkernels::cast::{int4_to_int8, int8_to_int4};
+use relkernels::cast::{i32_to_i64, i64_to_i32};
 use relkernels::ops::ArithmeticError;
 use relkernels::{ColumnReader, ColumnView, RowMask, RowMaskView};
 
@@ -89,7 +89,7 @@ fn run<C: ColumnReader<Value = i32>>(
     let nrows = rows.nrows();
     let mut values = vec![MaybeUninit::new(SENTINEL); nrows];
     let mut words = vec![0; nrows.div_ceil(64)];
-    int4_to_int8(
+    i32_to_i64(
         column,
         rows,
         &mut values,
@@ -145,12 +145,12 @@ fn dimension_errors_come_before_any_mutation() -> Result<()> {
     let mut words = [0];
     let short_rows = RowMaskView::try_new(2, &[0b11])?;
     let mut mask = RowMask::try_new(3, &mut words)?;
-    assert!(int4_to_int8(&column, &short_rows, &mut out, &mut mask).is_err());
+    assert!(i32_to_i64(&column, &short_rows, &mut out, &mut mask).is_err());
     let mut short_out = [MaybeUninit::new(SENTINEL); 2];
-    assert!(int4_to_int8(&column, &rows, &mut short_out, &mut mask).is_err());
+    assert!(i32_to_i64(&column, &rows, &mut short_out, &mut mask).is_err());
     let short_values = [1, 2];
     let short_column = ColumnView::try_new(&short_values, None)?;
-    assert!(int4_to_int8(&short_column, &rows, &mut out, &mut mask).is_err());
+    assert!(i32_to_i64(&short_column, &rows, &mut out, &mut mask).is_err());
     assert_eq!(mask.as_view().selected_count(), 0);
     assert!(out.iter().all(|slot| written(slot) == SENTINEL));
     Ok(())
@@ -192,7 +192,7 @@ fn narrow_column(
     let nrows = rows.nrows();
     let mut out = vec![MaybeUninit::new(0x5a5a_5a5a); nrows];
     let mut words = vec![0; nrows.div_ceil(64)];
-    int8_to_int4(
+    i64_to_i32(
         column,
         rows,
         &mut out,

@@ -3,8 +3,8 @@ pub use relkernels::RowMask
 pub use relkernels::RowMaskView
 pub use relkernels::ones
 pub mod relkernels::cast
-pub fn relkernels::cast::int4_to_int8<C: relkernels::ColumnReader<Value = i32>>(column: &C, rows: &relhash::row_mask::RowMaskView<'_>, values: &mut [core::mem::maybe_uninit::MaybeUninit<i64>], non_nulls: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
-pub fn relkernels::cast::int8_to_int4<C: relkernels::ColumnReader<Value = i64>>(column: &C, rows: &relhash::row_mask::RowMaskView<'_>, values: &mut [core::mem::maybe_uninit::MaybeUninit<i32>], non_nulls: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
+pub fn relkernels::cast::i32_to_i64<C: relkernels::ColumnReader<Value = i32>>(column: &C, rows: &relhash::row_mask::RowMaskView<'_>, values: &mut [core::mem::maybe_uninit::MaybeUninit<i64>], non_nulls: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
+pub fn relkernels::cast::i64_to_i32<C: relkernels::ColumnReader<Value = i64>>(column: &C, rows: &relhash::row_mask::RowMaskView<'_>, values: &mut [core::mem::maybe_uninit::MaybeUninit<i32>], non_nulls: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
 pub mod relkernels::count
 pub fn relkernels::count::count<C: relkernels::ColumnReader>(column: &C, rows: &relhash::row_mask::RowMaskView<'_>) -> anyhow::Result<usize>
 pub mod relkernels::decimal
@@ -87,8 +87,8 @@ pub fn relkernels::decimal::filter(op: relkernels::ops::CompareOp, left: &impl r
 pub fn relkernels::decimal::read(source: &impl relkernels::decimal::Source, rows: relhash::row_mask::RowMaskView<'_>, scales: relkernels::decimal::Scales<'_>, values: &mut [core::mem::maybe_uninit::MaybeUninit<i64>], decimals: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
 pub fn relkernels::decimal::sum(source: &impl relkernels::decimal::Source, rows: relhash::row_mask::RowMaskView<'_>, total: &mut relkernels::decimal::Sum, rest: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
 pub fn relkernels::decimal::sum_terms(terms: &impl relkernels::decimal::Terms, rows: relhash::row_mask::RowMaskView<'_>, total: &mut relkernels::decimal::Sum, rest: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
-pub fn relkernels::decimal::to_int4(source: &impl relkernels::decimal::Source, rows: relhash::row_mask::RowMaskView<'_>, values: &mut [core::mem::maybe_uninit::MaybeUninit<i32>], non_nulls: &mut relhash::row_mask::RowMask<'_>, rest: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
-pub fn relkernels::decimal::to_int8(source: &impl relkernels::decimal::Source, rows: relhash::row_mask::RowMaskView<'_>, values: &mut [core::mem::maybe_uninit::MaybeUninit<i64>], non_nulls: &mut relhash::row_mask::RowMask<'_>, rest: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
+pub fn relkernels::decimal::to_i32(source: &impl relkernels::decimal::Source, rows: relhash::row_mask::RowMaskView<'_>, values: &mut [core::mem::maybe_uninit::MaybeUninit<i32>], non_nulls: &mut relhash::row_mask::RowMask<'_>, rest: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
+pub fn relkernels::decimal::to_i64(source: &impl relkernels::decimal::Source, rows: relhash::row_mask::RowMaskView<'_>, values: &mut [core::mem::maybe_uninit::MaybeUninit<i64>], non_nulls: &mut relhash::row_mask::RowMask<'_>, rest: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
 pub mod relkernels::int32
 pub enum relkernels::int32::ArithOp
 pub relkernels::int32::ArithOp::Add

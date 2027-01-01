@@ -206,7 +206,7 @@ fn casts_to_integers_leave_out_of_range_values() {
     let rows = RowMaskView::try_new(6, &selected).unwrap();
     let mut ints = [MaybeUninit::uninit(); 6];
     let (mut present, mut rest) = ([0], [0]);
-    decimal::to_int4(
+    decimal::to_i32(
         &args,
         rows,
         &mut ints,
@@ -221,7 +221,7 @@ fn casts_to_integers_leave_out_of_range_values() {
         (3, i32::MAX)
     );
     let mut longs = [MaybeUninit::uninit(); 6];
-    decimal::to_int8(
+    decimal::to_i64(
         &args,
         rows,
         &mut longs,
@@ -256,7 +256,7 @@ fn a_cast_and_a_read_answer_rows_past_the_first_word() -> Result<()> {
     let mut longs = vec![MaybeUninit::new(0); nrows];
     let mut present = vec![0; selected.len()];
     let mut rest = vec![0; selected.len()];
-    decimal::to_int8(
+    decimal::to_i64(
         &args,
         rows,
         &mut longs,
@@ -390,7 +390,7 @@ fn different_row_counts_fail_before_writing() {
     let mut ints = [MaybeUninit::uninit(); 3];
     let (mut present, mut rest) = ([0], [0]);
     assert!(
-        decimal::to_int4(
+        decimal::to_i32(
             &args,
             rows,
             &mut ints,
