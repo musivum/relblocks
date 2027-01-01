@@ -56,7 +56,7 @@ A project takes the crates from crates.io:
 [dependencies]
 relhash = "0.1"
 relspill = "0.1"
-relkernels = "0.1"
+relkernels = "0.2"
 ```
 
 Each crate's page on crates.io and docs.rs is its guide: what each

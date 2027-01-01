@@ -71,7 +71,7 @@ pattern matches, as the design says.
 
 ## 5. The version and the close
 
-- [ ] 5.1 `relkernels` 0.2.0 in its manifest, in `Cargo.lock` and in the
+- [x] 5.1 `relkernels` 0.2.0 in its manifest, in `Cargo.lock` and in the
       example of `README.md`, and its changelog, in a commit that goes
       before those of section 2. Check: `cargo build --locked`; CI's job
       "Versions against crates.io"; the branch of 4.1 over it, its
