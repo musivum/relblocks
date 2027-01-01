@@ -184,8 +184,9 @@ the code nor its texts lean on one database:
 - A crate takes words of bytes and primitive types of Rust. Its
   documentation names the types so, `i32` and not `int4` or `integer`,
   and says which types it supports. What a word means is the caller's.
-  A public name that already has a database's word in it, such as
-  `int4_to_int8`, stays until a break.
+  `check-specs.sh` fails on a public name with a database's name of a
+  type in it; the list it searches for holds the likely ones, and a
+  review looks for others.
 - Where databases differ, such as in the rounding of a decimal, a kernel
   follows one of them, and its text states the rule and names the
   database.
@@ -239,6 +240,14 @@ commit of its own, after the comparison. Run it once without
 `--bench`; once with `--bench` for each program that this run skips; and
 once with `--module kernels`, and for `relspill` with `--module nodes`
 too.
+
+A change of public names has no one revision of the host that builds over
+both checkouts. Its candidate is then a revision of the host with the new
+names and without a patch, since the tool puts the crates in by itself
+and refuses manifests that differ. Each name that changed, a private one
+too, is given as `--renamed OLD=NEW`, so that a renamed function and its
+callers meet their counterparts. No function may be left without its
+pair.
 
 ## Documents and commits
 

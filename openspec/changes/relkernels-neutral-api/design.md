@@ -174,18 +174,18 @@ parts of names, in any case, so that it finds `int4_to_int8` and
 `BigintOutOfRange`:
 
 ```text
-(^|[^u])int[248]([^0-9]|$)
-smallint|bigint|bpchar|varchar|bytea|timestamptz|datum|integerout
+(^|[^a-z])(int[248]|float[48])([^0-9]|$)
+smallint|bigint|bpchar|varchar|bytea([^r]|$)|timestamptz|datum|integeroutof
 ```
 
 Today these find 34 lines of `relkernels` and none of the other two
-crates. `int16`, `int32`, `int64` and `uint8` are no matches. Words that
-many databases and languages share, such as text, decimal and integer,
-are allowed: `decimal::Term::Integer` is a whole number too long for a
-`Decimal`. The list holds the words this family of code is likely to
-bring, and the review looks for the others. The check reads files that
-are there and needs no build. It cannot see a text of an error; the test
-of the second scenario holds those.
+crates. `int16`, `int32`, `int64`, `uint8` and `ByteArray` are no
+matches. Words that many databases and languages share, such as text,
+decimal and integer, are allowed: `decimal::Term::Integer` is a whole
+number too long for a `Decimal`. The list holds the words this family of
+code is likely to bring, and the review looks for the others. The check
+reads files that are there and needs no build. It cannot see a text of
+an error; the test of the second scenario holds those.
 
 ### Private names
 
@@ -223,11 +223,13 @@ files. And it pairs functions by name, while the body of a function
 names the functions it calls, so each caller of a renamed one would show
 as changed. Tessera's tool therefore gets an option first, `--renamed
 OLD=NEW`, next to `--same-crate FROM=TO`, which renames a crate in the
-same way: it reads the old name as the new one in the listings of both
-sides, and lets the benchmark programs differ, in a run of the counters
-too. The branch keeps the list of pairs, the private names among them,
-and the run's report holds it. "The machine code of a host" gets a
-paragraph on such a change, so that the next one is no exception.
+same way: it reads the old name as the new one in the base's listing,
+and lets the benchmark programs differ, in a run of the counters too.
+The candidate's listing keeps its names: with both sides renamed, a call
+that went from one function to another would compare as the same. The
+branch keeps the list of pairs, the private names among them, and the
+run's report holds it. "The machine code of a host" gets a paragraph on
+such a change, so that the next one is no exception.
 
 The measured revision of Tessera's branch is the commit with the new
 names and without the patch: the tool puts the crates of each side in

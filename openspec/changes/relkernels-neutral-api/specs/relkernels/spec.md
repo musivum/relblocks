@@ -13,7 +13,8 @@ name in its text Rust's type whose range the result passes.
 - **WHEN** the listing of the crate's public API is searched, in any
   case, for the names of PostgreSQL's types that the check holds
 - **THEN** none is found
-- **Verified by:** pending
+- **Verified by:**
+  `.github/scripts/check-specs.sh::a database's name of a type`
 
 #### Scenario: The texts of the errors of integers
 - **WHEN** the arithmetic of `i32` passes its range in a selected row
