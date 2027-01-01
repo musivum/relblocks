@@ -33,6 +33,9 @@
 #    change is closed, and a link whose text is an item in backticks,
 #    such as `Table::probe`, leads to the file that declares the item's
 #    last name, or to the module of that name.
+# 11. No line of the listing of a crate's public API, public-api.txt,
+#    holds the name that one database gives a type: the crates serve any
+#    engine (CONTRIBUTING.md, "Independent of any database").
 # Run from the root of the repository.
 set -eu
 
@@ -288,6 +291,21 @@ git ls-files -- 'openspec/*.md' | grep -v '^openspec/changes/archive/' |
     ' > "$list"
 while read -r broken; do
     error "$broken"
+done < "$list"
+
+# Parts of names, in any case. int4 and the like are found at the start
+# of a word of a name, so that uint8, hint4 and point2 are no matches,
+# nor is ByteArray for bytea or IntegerOutput for IntegerOutOfRange.
+# Words that many databases and languages share, such as text, decimal and
+# integer, are not searched for. The list holds the words this family of
+# code is likely to bring, and a review looks for others.
+git grep -n -i -E \
+    '(^|[^a-z])(int[248]|float[48])([^0-9]|$)|smallint|bigint|bpchar|varchar|bytea([^r]|$)|timestamptz|datum|integeroutof' \
+    -- 'openspec/specs/*/public-api.txt' > "$list" ||
+    test $? -eq 1 || # 1 is no match, and more is a search that failed
+    error "the search for a database's names in the public API failed"
+while read -r line; do
+    error "a database's name of a type in the public API: $line"
 done < "$list"
 
 .github/scripts/check-contracts.sh ${SPECS_BASE:+"$SPECS_BASE"} || fail=1

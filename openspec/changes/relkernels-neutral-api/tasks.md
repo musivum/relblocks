@@ -38,7 +38,7 @@ pattern matches, as the design says.
       the texts of `pieces`, `lengths` and `Like::parse`. Check besides:
       `cargo kani -p relkernels`
 - [x] 2.6 `text::compare` with `TrailingSpaces`
-- [ ] 2.7 The check of names in `.github/scripts/check-specs.sh`, seen to
+- [x] 2.7 The check of names in `.github/scripts/check-specs.sh`, seen to
       fail on today's listing and to pass `uint8`; the scenario "The
       listing of the public API" names it; the paragraph on PostgreSQL's
       names leaves `crates/relkernels/README.md`. In `CONTRIBUTING.md`
