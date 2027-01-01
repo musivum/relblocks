@@ -101,17 +101,17 @@ impl IntLane for i64 {
 
     #[inline]
     fn add(a: i64, b: i64) -> Result<i64, ArithmeticError> {
-        a.checked_add(b).ok_or(ArithmeticError::BigintOutOfRange)
+        a.checked_add(b).ok_or(ArithmeticError::I64OutOfRange)
     }
 
     #[inline]
     fn sub(a: i64, b: i64) -> Result<i64, ArithmeticError> {
-        a.checked_sub(b).ok_or(ArithmeticError::BigintOutOfRange)
+        a.checked_sub(b).ok_or(ArithmeticError::I64OutOfRange)
     }
 
     #[inline]
     fn mul(a: i64, b: i64) -> Result<i64, ArithmeticError> {
-        a.checked_mul(b).ok_or(ArithmeticError::BigintOutOfRange)
+        a.checked_mul(b).ok_or(ArithmeticError::I64OutOfRange)
     }
 
     #[inline]
@@ -119,7 +119,7 @@ impl IntLane for i64 {
         if b == 0 {
             Err(ArithmeticError::DivisionByZero)
         } else {
-            a.checked_div(b).ok_or(ArithmeticError::BigintOutOfRange)
+            a.checked_div(b).ok_or(ArithmeticError::I64OutOfRange)
         }
     }
 
@@ -154,11 +154,11 @@ impl IntLane for i64 {
         match (op, divisor) {
             (ArithOp::Add, _) => {
                 let overflow = crate::simd::add64(simd, lhs, rhs, present, out);
-                ensure!(!overflow, ArithmeticError::BigintOutOfRange);
+                ensure!(!overflow, ArithmeticError::I64OutOfRange);
             }
             (ArithOp::Sub, _) => {
                 let overflow = crate::simd::sub64(simd, lhs, rhs, present, out);
-                ensure!(!overflow, ArithmeticError::BigintOutOfRange);
+                ensure!(!overflow, ArithmeticError::I64OutOfRange);
             }
             (ArithOp::Div, Some(divisor)) => {
                 for lane in ones(lanes) {

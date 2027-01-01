@@ -35,7 +35,7 @@ pub enum Chars {
     Utf8,
 }
 
-/// An error of a string operation. Its text is the one PostgreSQL gives.
+/// An error of a string operation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TextError {
     /// A substring of negative length.

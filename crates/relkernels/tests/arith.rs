@@ -113,7 +113,7 @@ impl Lane for i32 {
     const MIN: Self = i32::MIN;
     const MAX: Self = i32::MAX;
     const SENTINEL: Self = 0x5a5a_5a5a;
-    const OUT_OF_RANGE: ArithmeticError = ArithmeticError::IntegerOutOfRange;
+    const OUT_OF_RANGE: ArithmeticError = ArithmeticError::I32OutOfRange;
     const PRODUCT_PAST_MAX: (Self, Self) = (65536, 32768);
     const CASES_PAST_INT4: &'static [Case<Self>] = &[];
     const BITS: u32 = 32;
@@ -124,7 +124,7 @@ impl Lane for i64 {
     const MIN: Self = i64::MIN;
     const MAX: Self = i64::MAX;
     const SENTINEL: Self = 0x5a5a_5a5a_5a5a_5a5a;
-    const OUT_OF_RANGE: ArithmeticError = ArithmeticError::BigintOutOfRange;
+    const OUT_OF_RANGE: ArithmeticError = ArithmeticError::I64OutOfRange;
     const PRODUCT_PAST_MAX: (Self, Self) = (1 << 32, 1 << 31);
     /// A sum and a lane-by-lane product that fit i64 but not i32.
     const CASES_PAST_INT4: &'static [Case<Self>] = &[

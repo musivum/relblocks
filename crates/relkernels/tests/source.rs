@@ -91,8 +91,8 @@ fn each_selected_row_without_null_gets_its_result() -> Result<()> {
     Ok(())
 }
 
-/// The first error of a function fails the call as itself, with the text
-/// PostgreSQL gives it; each error of arithmetic has its own.
+/// The first error of a function fails the call as itself, with its text;
+/// each error of arithmetic has its own.
 #[test]
 fn an_error_of_arithmetic_fails_the_call_with_its_text() -> Result<()> {
     let column = Column(vec![Some(1), Some(i32::MAX)]);
@@ -105,19 +105,19 @@ fn an_error_of_arithmetic_fails_the_call_with_its_text() -> Result<()> {
         RowMaskView::try_new(2, &selected)?,
         &mut values,
         &mut RowMask::try_new(2, &mut present)?,
-        |a: i32, b: i32| a.checked_add(b).ok_or(ArithmeticError::IntegerOutOfRange),
+        |a: i32, b: i32| a.checked_add(b).ok_or(ArithmeticError::I32OutOfRange),
     )
     .unwrap_err();
     assert_eq!(
         error.downcast_ref::<ArithmeticError>(),
-        Some(&ArithmeticError::IntegerOutOfRange)
+        Some(&ArithmeticError::I32OutOfRange)
     );
-    assert_eq!(error.to_string(), "integer out of range");
+    assert_eq!(error.to_string(), "i32 out of range");
     for (kind, text) in [
-        (ArithmeticError::IntegerOutOfRange, "integer out of range"),
-        (ArithmeticError::BigintOutOfRange, "bigint out of range"),
+        (ArithmeticError::I32OutOfRange, "i32 out of range"),
+        (ArithmeticError::I64OutOfRange, "i64 out of range"),
         (ArithmeticError::DivisionByZero, "division by zero"),
-        (ArithmeticError::SmallintOutOfRange, "smallint out of range"),
+        (ArithmeticError::I16OutOfRange, "i16 out of range"),
     ] {
         assert_eq!(kind.to_string(), text);
     }

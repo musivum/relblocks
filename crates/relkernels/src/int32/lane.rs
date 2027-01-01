@@ -100,17 +100,17 @@ impl IntLane for i32 {
 
     #[inline]
     fn add(a: i32, b: i32) -> Result<i32, ArithmeticError> {
-        a.checked_add(b).ok_or(ArithmeticError::IntegerOutOfRange)
+        a.checked_add(b).ok_or(ArithmeticError::I32OutOfRange)
     }
 
     #[inline]
     fn sub(a: i32, b: i32) -> Result<i32, ArithmeticError> {
-        a.checked_sub(b).ok_or(ArithmeticError::IntegerOutOfRange)
+        a.checked_sub(b).ok_or(ArithmeticError::I32OutOfRange)
     }
 
     #[inline]
     fn mul(a: i32, b: i32) -> Result<i32, ArithmeticError> {
-        a.checked_mul(b).ok_or(ArithmeticError::IntegerOutOfRange)
+        a.checked_mul(b).ok_or(ArithmeticError::I32OutOfRange)
     }
 
     #[inline]
@@ -118,7 +118,7 @@ impl IntLane for i32 {
         if b == 0 {
             Err(ArithmeticError::DivisionByZero)
         } else {
-            a.checked_div(b).ok_or(ArithmeticError::IntegerOutOfRange)
+            a.checked_div(b).ok_or(ArithmeticError::I32OutOfRange)
         }
     }
 
@@ -188,9 +188,9 @@ impl IntLane for i32 {
             }
         };
         if G::NARROW {
-            ensure!(!overflow, ArithmeticError::SmallintOutOfRange);
+            ensure!(!overflow, ArithmeticError::I16OutOfRange);
         } else {
-            ensure!(!overflow, ArithmeticError::IntegerOutOfRange);
+            ensure!(!overflow, ArithmeticError::I32OutOfRange);
         }
         Ok(())
     }

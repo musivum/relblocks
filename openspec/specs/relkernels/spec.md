@@ -67,7 +67,7 @@ nothing.
   `crates/relkernels/tests/compare.rs::comparisons_match_the_model_and_the_row_path_int8`;
   `crates/relkernels/tests/arith.rs::every_shape_matches_the_model_on_both_paths_int4`;
   `crates/relkernels/tests/arith.rs::every_shape_matches_the_model_on_both_paths_int8`;
-  `crates/relkernels/tests/smallint.rs::every_shape_matches_postgresql_on_both_paths`;
+  `crates/relkernels/tests/int16.rs::every_shape_matches_postgresql_on_both_paths`;
   `crates/relkernels/tests/aggregate.rs::aggregates_match_the_model_and_the_row_path_int4`;
   `crates/relkernels/tests/aggregate.rs::aggregates_match_the_model_and_the_row_path_int8`;
   `crates/relkernels/tests/hash.rs::chains_match_the_model_and_the_row_path_int4`;

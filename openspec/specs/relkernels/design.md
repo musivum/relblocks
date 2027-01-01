@@ -60,7 +60,7 @@ The line between the crate and an engine: arithmetic over values is
 here, and how an engine stores a value, keeps it in a record or reports
 its error is not. Where that line needs a choice:
 
-- **`smallint` is here**, though its error for a result past 16 bits is
+- **`int16` is here**, though its error for a result past 16 bits is
   PostgreSQL's rule, where another engine may widen the result:
   elsewhere it would need the private generic kernels of `int/` made
   public.
@@ -151,7 +151,7 @@ the crate does not promise to notice a source that is too short.
   **`crates/relkernels/src/reader.rs`**: the columns a kernel reads.
 - **`crates/relkernels/src/int/`**, **`crates/relkernels/src/int32/`**,
   **`crates/relkernels/src/int64/`**,
-  **`crates/relkernels/src/smallint.rs`**,
+  **`crates/relkernels/src/int16.rs`**,
   **`crates/relkernels/src/ops.rs`**: the integers, their drivers shared
   by the widths, and their operations and errors.
 - **`crates/relkernels/src/set.rs`**,

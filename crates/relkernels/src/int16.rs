@@ -1,21 +1,20 @@
-//! Arithmetic of 16-bit integers with a 16-bit result: `+`, `-`, `*`, `/`
-//! and `%` of two of them, and with them `-x`, which is `0 - x`, and the
-//! cast of an `i32` to 16 bits, which is `x + 0`.
+//! Arithmetic of 16-bit integers that are kept as `i32`, sign-extended:
+//! every value is read and written so, and every result must fit 16 bits,
+//! -32768 to 32767. The operations are `+`, `-`, `*`, `/` and `%` of two
+//! such integers, and with them `-x`, which is `0 - x`. One use takes any
+//! `i32`: `x + 0`, the cast of an `i32` to 16 bits.
 //!
-//! A value of 16 bits is read and written as an `i32`, sign-extended, and
-//! no operation of two of them overflows an `i32`: these are the kernels
-//! of [`crate::int32`], whose result must also fall within -32768 to
-//! 32767. A result past it fails with
-//! [`ArithmeticError::SmallintOutOfRange`], as in PostgreSQL; other
+//! No operation of two 16-bit integers overflows an `i32`: these are the
+//! kernels of [`crate::int32`] with a check of the range. A result past it
+//! fails with [`ArithmeticError::I16OutOfRange`], as in PostgreSQL; other
 //! engines may widen the result instead. The check is part of each row's
 //! step and of each whole word's vector code, so the call fails with the
 //! error of the first row that fails in row order, a range error or a
 //! division by zero. Otherwise the kernels are [`crate::int32`]'s: the
-//! same shapes, rules, NULLs, buffers and errors of a misuse. The operands must fit 16 bits, but for one use:
-//! `x + 0`, the cast of an `i32` to 16 bits, whose `x` may be any `i32`.
-//! The `i32` sum of it cannot overflow, and the range check refuses a value
-//! past 16 bits. Any other operand outside the range is a
-//! misuse, whose result is unspecified.
+//! same shapes, rules, NULLs, buffers and errors of a misuse. In `x + 0`
+//! the `i32` sum cannot overflow, and the check refuses an `x` past 16
+//! bits. Any other operand past them is a misuse, whose result is
+//! unspecified.
 
 use std::mem::MaybeUninit;
 
@@ -31,12 +30,12 @@ pub use crate::ops::{ArithOp, ArithmeticError};
 /// # Errors
 ///
 /// As [`crate::int32::arith_scalar`], and
-/// [`ArithmeticError::SmallintOutOfRange`] for a result past the range.
+/// [`ArithmeticError::I16OutOfRange`] for a result past the range.
 ///
 /// ```
 /// use std::mem::MaybeUninit;
 /// use relkernels::{ColumnView, RowMask, RowMaskView};
-/// use relkernels::smallint::{ArithOp, ArithmeticError, arith_scalar};
+/// use relkernels::int16::{ArithOp, ArithmeticError, arith_scalar};
 ///
 /// let values = [32000, -5, 7];
 /// let column = ColumnView::try_new(&values, None)?;
@@ -52,7 +51,7 @@ pub use crate::ops::{ArithOp, ArithmeticError};
 ///     .unwrap_err();
 /// assert_eq!(
 ///     error.downcast_ref::<ArithmeticError>(),
-///     Some(&ArithmeticError::SmallintOutOfRange)
+///     Some(&ArithmeticError::I16OutOfRange)
 /// );
 /// # Ok::<(), anyhow::Error>(())
 /// ```

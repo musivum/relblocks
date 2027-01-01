@@ -6,8 +6,8 @@
 )]
 #![deny(unsafe_code)]
 
-//! smallint arithmetic: every operation in every operand shape against
-//! PostgreSQL's smallint operators on i16, on the whole-word path of
+//! The arithmetic of 16-bit integers: every operation in every operand
+//! shape against PostgreSQL's operators on them, on the whole-word path of
 //! `ColumnView` and on the row path, and the error of the first row that
 //! fails, exactly, whichever kind it is.
 
@@ -16,7 +16,7 @@ use std::mem::MaybeUninit;
 use anyhow::Result;
 use edgecases::{flags, nrows, property, words};
 use proptest::prelude::*;
-use relkernels::smallint::{self, ArithOp, ArithmeticError};
+use relkernels::int16::{self, ArithOp, ArithmeticError};
 use relkernels::{ColumnReader, ColumnView, RowMask, RowMaskView};
 
 const OPS: [ArithOp; 5] = [
@@ -42,9 +42,7 @@ fn model(op: ArithOp, a: i32, b: i32) -> Result<i32, ArithmeticError> {
         // -32768 % -1 is 0, as int2mod defines it.
         ArithOp::Mod => Some(a.wrapping_rem(b)),
     };
-    result
-        .map(i32::from)
-        .ok_or(ArithmeticError::SmallintOutOfRange)
+    result.map(i32::from).ok_or(ArithmeticError::I16OutOfRange)
 }
 
 /// The same values without bulk storage: every call takes the row path.
@@ -89,19 +87,19 @@ fn run(
     let mut mask = RowMask::try_new(nrows, &mut words)?;
     let (out, mask) = (&mut values, &mut mask);
     match (shape, row_path) {
-        (Shape::ColumnScalar(c, s), false) => smallint::arith_scalar(op, c, s, rows, out, mask)?,
+        (Shape::ColumnScalar(c, s), false) => int16::arith_scalar(op, c, s, rows, out, mask)?,
         (Shape::ColumnScalar(c, s), true) => {
-            smallint::arith_scalar(op, &RowsOnly(c), s, rows, out, mask)?;
+            int16::arith_scalar(op, &RowsOnly(c), s, rows, out, mask)?;
         }
         (Shape::ScalarColumn(s, c), false) => {
-            smallint::arith_scalar_left(op, s, c, rows, out, mask)?;
+            int16::arith_scalar_left(op, s, c, rows, out, mask)?;
         }
         (Shape::ScalarColumn(s, c), true) => {
-            smallint::arith_scalar_left(op, s, &RowsOnly(c), rows, out, mask)?;
+            int16::arith_scalar_left(op, s, &RowsOnly(c), rows, out, mask)?;
         }
-        (Shape::Columns(l, r), false) => smallint::arith_columns(op, l, r, rows, out, mask)?,
+        (Shape::Columns(l, r), false) => int16::arith_columns(op, l, r, rows, out, mask)?,
         (Shape::Columns(l, r), true) => {
-            smallint::arith_columns(op, &RowsOnly(l), &RowsOnly(r), rows, out, mask)?;
+            int16::arith_columns(op, &RowsOnly(l), &RowsOnly(r), rows, out, mask)?;
         }
     }
     Ok((values.iter().map(written).collect(), words))
@@ -266,7 +264,7 @@ fn first_error(op: ArithOp, shape: Shape<'_>, row_path: bool) -> Option<Arithmet
 /// and the other way round when the division by zero comes first.
 #[test]
 fn the_first_failing_row_gives_its_error() {
-    let range = Some(ArithmeticError::SmallintOutOfRange);
+    let range = Some(ArithmeticError::I16OutOfRange);
     let zero = Some(ArithmeticError::DivisionByZero);
     for row_path in [false, true] {
         let dividends = word(&[(2, -32768), (5, -32768)]);
@@ -328,7 +326,7 @@ fn a_whole_word_past_the_range_fails_and_absent_lanes_do_not() {
             let failure = run(op, Shape::ColumnScalar(&column, scalar), &rows, row_path)
                 .err()
                 .and_then(|error| error.downcast_ref::<ArithmeticError>().copied());
-            assert_eq!(failure, Some(ArithmeticError::SmallintOutOfRange), "{op:?}");
+            assert_eq!(failure, Some(ArithmeticError::I16OutOfRange), "{op:?}");
         }
     }
     // Row 127 unselected, then NULL: no error, every other row computed.
@@ -383,7 +381,7 @@ fn the_cast_is_x_plus_zero_over_any_int4() {
                         assert!(!fits, "{value} at {row}: {error}");
                         assert_eq!(
                             error.downcast_ref::<ArithmeticError>(),
-                            Some(&ArithmeticError::SmallintOutOfRange)
+                            Some(&ArithmeticError::I16OutOfRange)
                         );
                     }
                 }
