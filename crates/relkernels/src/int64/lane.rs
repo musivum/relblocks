@@ -26,14 +26,14 @@ impl IntLane for i64 {
     const MAX: i64 = i64::MAX;
 
     #[inline(always)]
-    fn from_datum(word: u64) -> i64 {
+    fn from_slot(word: u64) -> i64 {
         word as i64
     }
 
     fn side(set: Self::Compares, block: WordBlock<'_, Self>) -> (Side<'_>, u64) {
         match block {
             WordBlock::Dense { values, non_nulls } => (Side::Dense(values), non_nulls),
-            WordBlock::Slots { values, nulls } => (Side::Datum(values), set.non_null_bits(nulls)),
+            WordBlock::Slots { values, nulls } => (Side::Slots(values), set.non_null_bits(nulls)),
         }
     }
 
@@ -49,7 +49,7 @@ impl IntLane for i64 {
                 crate::simd::filter_dense64(simd, values, scalar, op) & non_nulls
             }
             WordBlock::Slots { values, nulls } => {
-                crate::simd::filter_datum64(simd, values, nulls, scalar, op)
+                crate::simd::filter_slots64(simd, values, nulls, scalar, op)
             }
         }
     }
@@ -59,7 +59,7 @@ impl IntLane for i64 {
         let mask = crate::int::present(simd, &block, selected);
         let least = match block {
             WordBlock::Dense { values, .. } => crate::simd::min_dense64(simd, values, mask),
-            WordBlock::Slots { values, .. } => crate::simd::min_datum64(simd, values, mask),
+            WordBlock::Slots { values, .. } => crate::simd::min_slots64(simd, values, mask),
         };
         (simd.count_bits(mask), least)
     }
@@ -69,7 +69,7 @@ impl IntLane for i64 {
         let mask = crate::int::present(simd, &block, selected);
         let greatest = match block {
             WordBlock::Dense { values, .. } => crate::simd::max_dense64(simd, values, mask),
-            WordBlock::Slots { values, .. } => crate::simd::max_datum64(simd, values, mask),
+            WordBlock::Slots { values, .. } => crate::simd::max_slots64(simd, values, mask),
         };
         (simd.count_bits(mask), greatest)
     }

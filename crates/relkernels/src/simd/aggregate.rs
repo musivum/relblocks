@@ -1,9 +1,9 @@
 //! Whole-word sums and extremes of i32 values under a row mask, and the
-//! count of a Datum block's selected non-NULL rows, written once over the
-//! primitives of [`Vectors`].
+//! count of the selected non-NULL rows of a block of slots, written once over
+//! the primitives of [`Vectors`].
 //!
 //! `mask` names the rows to aggregate: selected and non-NULL, computed by
-//! the caller (for Datum blocks from [`Vectors::non_null_bits`]). A NULL
+//! the caller (for blocks of slots from [`Vectors::non_null_bits`]). A NULL
 //! row's placeholder value is loaded but masked away. A full mask skips
 //! the masking; the extremes are meaningful only for a nonzero mask.
 
@@ -17,54 +17,54 @@ use super::{Simd, Vectors};
 // crates, so that a block reaches them in registers; the feature-carrying
 // kernels behind them stay out of line.
 
-/// Selected non-NULL rows of a Datum block.
+/// Selected non-NULL rows of a block of slots.
 #[inline]
-pub fn count_datum(simd: Simd, isnull: &[bool; 64], selected: u64) -> usize {
+pub fn count_slots(simd: Simd, nulls: &[bool; 64], selected: u64) -> usize {
     // SAFETY: the token proves that this processor runs the vector set of
-    // the target, which `count_datum_lanes` is compiled for.
-    unsafe { count_datum_lanes(simd, isnull, selected) }
+    // the target, which `count_slots_lanes` is compiled for.
+    unsafe { count_slots_lanes(simd, nulls, selected) }
 }
 
 /// Sum of the masked rows of a dense block.
 #[inline]
 pub fn sum_dense(simd: Simd, values: &[i32; 64], mask: u64) -> i64 {
-    // SAFETY: as in count_datum, for `sum_dense_lanes`.
+    // SAFETY: as in count_slots, for `sum_dense_lanes`.
     unsafe { sum_dense_lanes(simd, values, mask) }
 }
 
-/// Sum of the masked rows of a Datum block, as i32 values.
+/// Sum of the masked rows of a block of slots, as i32 values.
 #[inline]
-pub fn sum_datum(simd: Simd, values: &[u64; 64], mask: u64) -> i64 {
-    // SAFETY: as in count_datum, for `sum_datum_lanes`.
-    unsafe { sum_datum_lanes(simd, values, mask) }
+pub fn sum_slots(simd: Simd, values: &[u64; 64], mask: u64) -> i64 {
+    // SAFETY: as in count_slots, for `sum_slots_lanes`.
+    unsafe { sum_slots_lanes(simd, values, mask) }
 }
 
 /// Least masked row of a dense block; `i32::MAX` for an empty mask.
 #[inline]
 pub fn min_dense(simd: Simd, values: &[i32; 64], mask: u64) -> i32 {
-    // SAFETY: as in count_datum, for `min_dense_lanes`.
+    // SAFETY: as in count_slots, for `min_dense_lanes`.
     unsafe { min_dense_lanes(simd, values, mask) }
 }
 
 /// Greatest masked row of a dense block; `i32::MIN` for an empty mask.
 #[inline]
 pub fn max_dense(simd: Simd, values: &[i32; 64], mask: u64) -> i32 {
-    // SAFETY: as in count_datum, for `max_dense_lanes`.
+    // SAFETY: as in count_slots, for `max_dense_lanes`.
     unsafe { max_dense_lanes(simd, values, mask) }
 }
 
-/// Least masked row of a Datum block; `i32::MAX` for an empty mask.
+/// Least masked row of a block of slots; `i32::MAX` for an empty mask.
 #[inline]
-pub fn min_datum(simd: Simd, values: &[u64; 64], mask: u64) -> i32 {
-    // SAFETY: as in count_datum, for `min_datum_lanes`.
-    unsafe { min_datum_lanes(simd, values, mask) }
+pub fn min_slots(simd: Simd, values: &[u64; 64], mask: u64) -> i32 {
+    // SAFETY: as in count_slots, for `min_slots_lanes`.
+    unsafe { min_slots_lanes(simd, values, mask) }
 }
 
-/// Greatest masked row of a Datum block; `i32::MIN` for an empty mask.
+/// Greatest masked row of a block of slots; `i32::MIN` for an empty mask.
 #[inline]
-pub fn max_datum(simd: Simd, values: &[u64; 64], mask: u64) -> i32 {
-    // SAFETY: as in count_datum, for `max_datum_lanes`.
-    unsafe { max_datum_lanes(simd, values, mask) }
+pub fn max_slots(simd: Simd, values: &[u64; 64], mask: u64) -> i32 {
+    // SAFETY: as in count_slots, for `max_slots_lanes`.
+    unsafe { max_slots_lanes(simd, values, mask) }
 }
 
 // The functions compiled for the vector set of the target, into which the
@@ -79,8 +79,8 @@ pub fn max_datum(simd: Simd, values: &[u64; 64], mask: u64) -> i32 {
     all(target_arch = "x86_64", not(miri)),
     target_feature(enable = "avx2")
 )]
-unsafe fn count_datum_lanes(simd: Simd, isnull: &[bool; 64], selected: u64) -> usize {
-    simd.count_non_null(isnull, selected)
+unsafe fn count_slots_lanes(simd: Simd, nulls: &[bool; 64], selected: u64) -> usize {
+    simd.count_non_null(nulls, selected)
 }
 
 #[cfg_attr(
@@ -105,9 +105,9 @@ unsafe fn sum_dense_lanes(simd: Simd, values: &[i32; 64], mask: u64) -> i64 {
     all(target_arch = "x86_64", not(miri)),
     target_feature(enable = "avx2")
 )]
-unsafe fn sum_datum_lanes(simd: Simd, values: &[u64; 64], mask: u64) -> i64 {
+unsafe fn sum_slots_lanes(simd: Simd, values: &[u64; 64], mask: u64) -> i64 {
     // SAFETY: as in sum_dense_lanes.
-    let load = |group: usize| unsafe { simd.load_datums(values, group) };
+    let load = |group: usize| unsafe { simd.load_slots(values, group) };
     sum_word(simd, load, mask)
 }
 
@@ -151,9 +151,9 @@ unsafe fn max_dense_lanes(simd: Simd, values: &[i32; 64], mask: u64) -> i32 {
     all(target_arch = "x86_64", not(miri)),
     target_feature(enable = "avx2")
 )]
-unsafe fn min_datum_lanes(simd: Simd, values: &[u64; 64], mask: u64) -> i32 {
+unsafe fn min_slots_lanes(simd: Simd, values: &[u64; 64], mask: u64) -> i32 {
     // SAFETY: as in min_dense_lanes.
-    let load = |group: usize| unsafe { simd.load_datums(values, group) };
+    let load = |group: usize| unsafe { simd.load_slots(values, group) };
     simd.min_across(extreme_word(simd, load, mask, i32::MAX, |a, b| {
         simd.min(a, b)
     }))
@@ -167,9 +167,9 @@ unsafe fn min_datum_lanes(simd: Simd, values: &[u64; 64], mask: u64) -> i32 {
     all(target_arch = "x86_64", not(miri)),
     target_feature(enable = "avx2")
 )]
-unsafe fn max_datum_lanes(simd: Simd, values: &[u64; 64], mask: u64) -> i32 {
+unsafe fn max_slots_lanes(simd: Simd, values: &[u64; 64], mask: u64) -> i32 {
     // SAFETY: as in min_dense_lanes.
-    let load = |group: usize| unsafe { simd.load_datums(values, group) };
+    let load = |group: usize| unsafe { simd.load_slots(values, group) };
     simd.max_across(extreme_word(simd, load, mask, i32::MIN, |a, b| {
         simd.max(a, b)
     }))

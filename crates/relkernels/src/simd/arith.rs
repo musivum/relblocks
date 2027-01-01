@@ -64,43 +64,43 @@ pub fn mul(
 /// `lhs + rhs` into `out`; true when a masked lane overflowed or left the
 /// range of i16.
 #[inline]
-pub fn add_smallint(
+pub fn add_int16(
     simd: Simd,
     lhs: Side<'_>,
     rhs: Side<'_>,
     mask: u64,
     out: &mut [MaybeUninit<i32>; 64],
 ) -> bool {
-    // SAFETY: as in add, for `add_smallint_lanes`.
-    unsafe { add_smallint_lanes(simd, lhs, rhs, mask, out) }
+    // SAFETY: as in add, for `add_int16_lanes`.
+    unsafe { add_int16_lanes(simd, lhs, rhs, mask, out) }
 }
 
 /// `lhs - rhs` into `out`; true when a masked lane overflowed or left the
 /// range of i16.
 #[inline]
-pub fn sub_smallint(
+pub fn sub_int16(
     simd: Simd,
     lhs: Side<'_>,
     rhs: Side<'_>,
     mask: u64,
     out: &mut [MaybeUninit<i32>; 64],
 ) -> bool {
-    // SAFETY: as in add, for `sub_smallint_lanes`.
-    unsafe { sub_smallint_lanes(simd, lhs, rhs, mask, out) }
+    // SAFETY: as in add, for `sub_int16_lanes`.
+    unsafe { sub_int16_lanes(simd, lhs, rhs, mask, out) }
 }
 
 /// `lhs * rhs` into `out`; true when a masked lane overflowed or left the
 /// range of i16.
 #[inline]
-pub fn mul_smallint(
+pub fn mul_int16(
     simd: Simd,
     lhs: Side<'_>,
     rhs: Side<'_>,
     mask: u64,
     out: &mut [MaybeUninit<i32>; 64],
 ) -> bool {
-    // SAFETY: as in add, for `mul_smallint_lanes`.
-    unsafe { mul_smallint_lanes(simd, lhs, rhs, mask, out) }
+    // SAFETY: as in add, for `mul_int16_lanes`.
+    unsafe { mul_int16_lanes(simd, lhs, rhs, mask, out) }
 }
 
 /// `lhs / divisor` into every lane of `out`; no lane can fail.
@@ -195,14 +195,14 @@ unsafe fn mul_lanes(
     all(target_arch = "x86_64", not(miri)),
     target_feature(enable = "avx2")
 )]
-unsafe fn add_smallint_lanes(
+unsafe fn add_int16_lanes(
     simd: Simd,
     lhs: Side<'_>,
     rhs: Side<'_>,
     mask: u64,
     out: &mut [MaybeUninit<i32>; 64],
 ) -> bool {
-    let (low, high) = smallint_bounds(simd);
+    let (low, high) = int16_bounds(simd);
     dispatch(simd, lhs, rhs, mask, out, |a, b| {
         let sum = simd.wrapping_add(a, b);
         let over = simd.add_overflows(a, b, sum);
@@ -218,14 +218,14 @@ unsafe fn add_smallint_lanes(
     all(target_arch = "x86_64", not(miri)),
     target_feature(enable = "avx2")
 )]
-unsafe fn sub_smallint_lanes(
+unsafe fn sub_int16_lanes(
     simd: Simd,
     lhs: Side<'_>,
     rhs: Side<'_>,
     mask: u64,
     out: &mut [MaybeUninit<i32>; 64],
 ) -> bool {
-    let (low, high) = smallint_bounds(simd);
+    let (low, high) = int16_bounds(simd);
     dispatch(simd, lhs, rhs, mask, out, |a, b| {
         let difference = simd.wrapping_sub(a, b);
         let over = simd.sub_overflows(a, b, difference);
@@ -244,14 +244,14 @@ unsafe fn sub_smallint_lanes(
     all(target_arch = "x86_64", not(miri)),
     target_feature(enable = "avx2")
 )]
-unsafe fn mul_smallint_lanes(
+unsafe fn mul_int16_lanes(
     simd: Simd,
     lhs: Side<'_>,
     rhs: Side<'_>,
     mask: u64,
     out: &mut [MaybeUninit<i32>; 64],
 ) -> bool {
-    let (low, high) = smallint_bounds(simd);
+    let (low, high) = int16_bounds(simd);
     dispatch(simd, lhs, rhs, mask, out, |a, b| {
         let product = simd.wrapping_mul(a, b);
         let over = simd.mul_overflows(a, b, product);
@@ -269,7 +269,7 @@ unsafe fn mul_smallint_lanes(
     all(target_arch = "x86_64", not(miri)),
     target_feature(enable = "avx2")
 )]
-fn smallint_bounds<V: Vectors>(v: V) -> (V::I32, V::I32) {
+fn int16_bounds<V: Vectors>(v: V) -> (V::I32, V::I32) {
     (v.splat(i32::from(i16::MIN)), v.splat(i32::from(i16::MAX)))
 }
 
@@ -344,7 +344,7 @@ fn map<V: Vectors>(
 ) {
     match lhs {
         Side::Dense(a) => store(v, out, dense(v, a), f),
-        Side::Datum(a) => store(v, out, datum(v, a), f),
+        Side::Slots(a) => store(v, out, slots(v, a), f),
         Side::Scalar(_) => unreachable!("a scalar dividend"),
     }
 }
@@ -392,13 +392,13 @@ fn dispatch<V: Vectors>(
 ) -> bool {
     match (lhs, rhs) {
         (Side::Dense(a), Side::Dense(b)) => apply(v, mask, out, &op, dense(v, a), dense(v, b)),
-        (Side::Dense(a), Side::Datum(b)) => apply(v, mask, out, &op, dense(v, a), datum(v, b)),
+        (Side::Dense(a), Side::Slots(b)) => apply(v, mask, out, &op, dense(v, a), slots(v, b)),
         (Side::Dense(a), Side::Scalar(b)) => apply(v, mask, out, &op, dense(v, a), scalar(v, b)),
-        (Side::Datum(a), Side::Dense(b)) => apply(v, mask, out, &op, datum(v, a), dense(v, b)),
-        (Side::Datum(a), Side::Datum(b)) => apply(v, mask, out, &op, datum(v, a), datum(v, b)),
-        (Side::Datum(a), Side::Scalar(b)) => apply(v, mask, out, &op, datum(v, a), scalar(v, b)),
+        (Side::Slots(a), Side::Dense(b)) => apply(v, mask, out, &op, slots(v, a), dense(v, b)),
+        (Side::Slots(a), Side::Slots(b)) => apply(v, mask, out, &op, slots(v, a), slots(v, b)),
+        (Side::Slots(a), Side::Scalar(b)) => apply(v, mask, out, &op, slots(v, a), scalar(v, b)),
         (Side::Scalar(a), Side::Dense(b)) => apply(v, mask, out, &op, scalar(v, a), dense(v, b)),
-        (Side::Scalar(a), Side::Datum(b)) => apply(v, mask, out, &op, scalar(v, a), datum(v, b)),
+        (Side::Scalar(a), Side::Slots(b)) => apply(v, mask, out, &op, scalar(v, a), slots(v, b)),
         (Side::Scalar(_), Side::Scalar(_)) => unreachable!("two scalar operands"),
     }
 }
@@ -418,7 +418,7 @@ fn dense<V: Vectors>(v: V, values: &[i32; 64]) -> impl Fn(usize) -> V::I32 + '_ 
     move |group| unsafe { v.load(values, group) }
 }
 
-/// A loader of the groups of a Datum block.
+/// A loader of the groups of a block of slots.
 #[inline]
 #[cfg_attr(
     all(target_arch = "aarch64", not(miri)),
@@ -428,9 +428,9 @@ fn dense<V: Vectors>(v: V, values: &[i32; 64]) -> impl Fn(usize) -> V::I32 + '_ 
     all(target_arch = "x86_64", not(miri)),
     target_feature(enable = "avx2")
 )]
-fn datum<V: Vectors>(v: V, values: &[u64; 64]) -> impl Fn(usize) -> V::I32 + '_ {
+fn slots<V: Vectors>(v: V, values: &[u64; 64]) -> impl Fn(usize) -> V::I32 + '_ {
     // SAFETY: as in `dense`.
-    move |group| unsafe { v.load_datums(values, group) }
+    move |group| unsafe { v.load_slots(values, group) }
 }
 
 #[inline]
@@ -538,10 +538,10 @@ mod tests {
         };
         let divisor = Divisor::new(d).unwrap();
         // A host may sign-extend a value into its word.
-        let datums = dense.map(|n| i64::from(n) as u64);
+        let slots = dense.map(|n| i64::from(n) as u64);
         let quotients = dense.map(|n| divisor.quotient(n));
         let remainders = dense.map(|n| divisor.remainder(n));
-        for lhs in [Side::Dense(&dense), Side::Datum(&datums)] {
+        for lhs in [Side::Dense(&dense), Side::Slots(&slots)] {
             let mut out = [MaybeUninit::uninit(); 64];
             div(simd, lhs, &divisor, &mut out);
             assert_eq!(written(&out), quotients, "{d}");

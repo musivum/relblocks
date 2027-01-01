@@ -2,7 +2,7 @@
 //! the primitives of [`Vectors`].
 //!
 //! `mask` names the rows to aggregate: selected and non-NULL, computed by
-//! the caller (for Datum blocks from [`Vectors::non_null_bits`]). A NULL
+//! the caller (for blocks of slots from [`Vectors::non_null_bits`]). A NULL
 //! row's placeholder value is loaded but masked away. A full mask skips
 //! the masking; the extremes are meaningful only for a nonzero mask.
 //! Neither set has a minimum or a maximum of i64 lanes, so a lane-wise
@@ -30,18 +30,18 @@ pub fn max_dense64(simd: Simd, values: &[i64; 64], mask: u64) -> i64 {
     unsafe { max_dense_lanes(simd, values, mask) }
 }
 
-/// Least masked row of a Datum block; `i64::MAX` for an empty mask.
+/// Least masked row of a block of slots; `i64::MAX` for an empty mask.
 #[inline]
-pub fn min_datum64(simd: Simd, values: &[u64; 64], mask: u64) -> i64 {
-    // SAFETY: as in min_dense64, for `min_datum_lanes`.
-    unsafe { min_datum_lanes(simd, values, mask) }
+pub fn min_slots64(simd: Simd, values: &[u64; 64], mask: u64) -> i64 {
+    // SAFETY: as in min_dense64, for `min_slots_lanes`.
+    unsafe { min_slots_lanes(simd, values, mask) }
 }
 
-/// Greatest masked row of a Datum block; `i64::MIN` for an empty mask.
+/// Greatest masked row of a block of slots; `i64::MIN` for an empty mask.
 #[inline]
-pub fn max_datum64(simd: Simd, values: &[u64; 64], mask: u64) -> i64 {
-    // SAFETY: as in min_dense64, for `max_datum_lanes`.
-    unsafe { max_datum_lanes(simd, values, mask) }
+pub fn max_slots64(simd: Simd, values: &[u64; 64], mask: u64) -> i64 {
+    // SAFETY: as in min_dense64, for `max_slots_lanes`.
+    unsafe { max_slots_lanes(simd, values, mask) }
 }
 
 // The functions compiled for the vector set of the target, into which the
@@ -88,9 +88,9 @@ unsafe fn max_dense_lanes(simd: Simd, values: &[i64; 64], mask: u64) -> i64 {
     all(target_arch = "x86_64", not(miri)),
     target_feature(enable = "avx2")
 )]
-unsafe fn min_datum_lanes(simd: Simd, values: &[u64; 64], mask: u64) -> i64 {
+unsafe fn min_slots_lanes(simd: Simd, values: &[u64; 64], mask: u64) -> i64 {
     // SAFETY: as in min_dense_lanes.
-    let load = |index: usize| unsafe { simd.load_datums64(values, index) };
+    let load = |index: usize| unsafe { simd.load_slots64(values, index) };
     simd.min_across64(extreme_word(simd, load, mask, i64::MAX, |a, b| {
         least(simd, a, b)
     }))
@@ -104,9 +104,9 @@ unsafe fn min_datum_lanes(simd: Simd, values: &[u64; 64], mask: u64) -> i64 {
     all(target_arch = "x86_64", not(miri)),
     target_feature(enable = "avx2")
 )]
-unsafe fn max_datum_lanes(simd: Simd, values: &[u64; 64], mask: u64) -> i64 {
+unsafe fn max_slots_lanes(simd: Simd, values: &[u64; 64], mask: u64) -> i64 {
     // SAFETY: as in min_dense_lanes.
-    let load = |index: usize| unsafe { simd.load_datums64(values, index) };
+    let load = |index: usize| unsafe { simd.load_slots64(values, index) };
     simd.max_across64(extreme_word(simd, load, mask, i64::MIN, |a, b| {
         greatest(simd, a, b)
     }))

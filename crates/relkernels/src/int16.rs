@@ -23,7 +23,7 @@ use std::mem::MaybeUninit;
 use crate::{ColumnReader, RowMask, RowMaskView};
 use anyhow::Result;
 
-use crate::int::Smallint;
+use crate::int::Int16;
 use crate::ops::ArithOp;
 
 /// `column op scalar` for the selected rows into `values` and `non_nulls`,
@@ -67,7 +67,7 @@ pub fn arith_scalar<C: ColumnReader<Value = i32>>(
     values: &mut [MaybeUninit<i32>],
     non_nulls: &mut RowMask<'_>,
 ) -> Result<()> {
-    crate::int::arith_scalar::<_, Smallint, _>(op, column, scalar, rows, values, non_nulls)
+    crate::int::arith_scalar::<_, Int16, _>(op, column, scalar, rows, values, non_nulls)
 }
 
 /// `scalar op column`, a result of 16 bits, as [`arith_scalar`].
@@ -83,7 +83,7 @@ pub fn arith_scalar_left<C: ColumnReader<Value = i32>>(
     values: &mut [MaybeUninit<i32>],
     non_nulls: &mut RowMask<'_>,
 ) -> Result<()> {
-    crate::int::arith_scalar_left::<_, Smallint, _>(op, scalar, column, rows, values, non_nulls)
+    crate::int::arith_scalar_left::<_, Int16, _>(op, scalar, column, rows, values, non_nulls)
 }
 
 /// `left op right` for two columns of the batch, a result of 16 bits, as
@@ -104,5 +104,5 @@ where
     L: ColumnReader<Value = i32>,
     R: ColumnReader<Value = i32>,
 {
-    crate::int::arith_columns::<_, Smallint, _, _>(op, left, right, rows, values, non_nulls)
+    crate::int::arith_columns::<_, Int16, _, _>(op, left, right, rows, values, non_nulls)
 }

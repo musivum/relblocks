@@ -104,6 +104,6 @@ fn count_bulk<C: ColumnReader>(simd: Simd, column: &C, rows: &RowMaskView<'_>) -
 fn block_count<T>(simd: Simd, block: WordBlock<'_, T>, selected: u64) -> usize {
     match block {
         WordBlock::Dense { non_nulls, .. } => simd.count_bits(selected & non_nulls),
-        WordBlock::Slots { nulls, .. } => crate::simd::count_datum(simd, nulls, selected),
+        WordBlock::Slots { nulls, .. } => crate::simd::count_slots(simd, nulls, selected),
     }
 }

@@ -46,10 +46,10 @@ impl Vectors for Avx2 {
     }
 
     #[inline(always)]
-    unsafe fn load_datums(self, values: &[u64; 64], group: usize) -> __m256i {
+    unsafe fn load_slots(self, values: &[u64; 64], group: usize) -> __m256i {
         debug_assert!(group < 64 / Self::LANES);
-        // SAFETY: as in `load`, for the eight Datums of the group.
-        unsafe { load_datums(values, group) }
+        // SAFETY: as in `load`, for the eight slots of the group.
+        unsafe { load_slots(values, group) }
     }
 
     #[inline(always)]
@@ -89,9 +89,9 @@ impl Vectors for Avx2 {
     }
 
     #[inline(always)]
-    fn non_null_bits(self, isnull: &[bool; 64]) -> u64 {
+    fn non_null_bits(self, nulls: &[bool; 64]) -> u64 {
         // SAFETY: as in `splat`.
-        unsafe { non_null_lanes(isnull) }
+        unsafe { non_null_lanes(nulls) }
     }
 
     /// POPCNT written out, since its intrinsic, compiled for the feature,
@@ -277,9 +277,9 @@ impl Vectors for Avx2 {
     /// The bits of the non-NULL rows, counted: two compares and two masks
     /// of bytes, which NEON lacks.
     #[inline(always)]
-    fn count_non_null(self, isnull: &[bool; 64], selected: u64) -> usize {
+    fn count_non_null(self, nulls: &[bool; 64], selected: u64) -> usize {
         // SAFETY: as in `splat`.
-        self.count_bits(unsafe { non_null_lanes(isnull) } & selected)
+        self.count_bits(unsafe { non_null_lanes(nulls) } & selected)
     }
 
     #[inline(always)]
@@ -320,9 +320,9 @@ impl Vectors for Avx2 {
     }
 
     #[inline(always)]
-    unsafe fn load_datums64(self, values: &[u64; 64], index: usize) -> __m256i {
+    unsafe fn load_slots64(self, values: &[u64; 64], index: usize) -> __m256i {
         debug_assert!(index < 64 / Self::LANES64);
-        // SAFETY: as in `load64`; a Datum holding an i64 is its bits.
+        // SAFETY: as in `load64`; a slot holding an i64 is its bits.
         unsafe { _mm256_loadu_si256(values.as_ptr().add(index * 4).cast()) }
     }
 
@@ -480,13 +480,13 @@ impl Vectors for Avx2 {
     }
 }
 
-/// The rows of a Datum block whose flag is false: the flags compared with
+/// The rows of a block of slots whose flag is false: the flags compared with
 /// zero 32 at a time, `vpmovmskb` taking a bit of each byte. Inlined into
 /// the kernels, called from the drivers.
 #[inline]
 #[target_feature(enable = "avx2")]
-fn non_null_lanes(isnull: &[bool; 64]) -> u64 {
-    let flags = isnull.as_ptr().cast::<__m256i>();
+fn non_null_lanes(nulls: &[bool; 64]) -> u64 {
+    let flags = nulls.as_ptr().cast::<__m256i>();
     let zero = _mm256_setzero_si256();
     // SAFETY: a bool is one byte holding 0 or 1, the two loads of 32 bytes
     // end within the 64 flags, and they take any alignment.
@@ -496,8 +496,8 @@ fn non_null_lanes(isnull: &[bool; 64]) -> u64 {
     u64::from(low as u32) | u64::from(high as u32) << 32
 }
 
-/// The low halves of eight Datums, the i32 values of a group. Two loads
-/// of four Datums: the low halves are the even 32-bit lanes, `vshufps`
+/// The low halves of eight slots, the i32 values of a group. Two loads
+/// of four slots: the low halves are the even 32-bit lanes, `vshufps`
 /// takes those of both loads in each half of the vector, rows 0, 1, 4, 5
 /// and then 2, 3, 6, 7, and `vpermq` puts the pairs of rows in order.
 ///
@@ -506,8 +506,8 @@ fn non_null_lanes(isnull: &[bool; 64]) -> u64 {
 /// `group` must be below 8.
 #[inline]
 #[target_feature(enable = "avx2")]
-unsafe fn load_datums(values: &[u64; 64], group: usize) -> __m256i {
-    // SAFETY: the caller keeps `group` below 8, so the eight Datums read
+unsafe fn load_slots(values: &[u64; 64], group: usize) -> __m256i {
+    // SAFETY: the caller keeps `group` below 8, so the eight slots read
     // end within the array; the loads take any alignment.
     let (first, second) = unsafe {
         let start = values.as_ptr().add(group * 8);

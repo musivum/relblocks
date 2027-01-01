@@ -101,7 +101,7 @@ joins one, or is dropped.
   fifth of the time. Suggested: count the probe with both lines asked,
   or the filter aligned to 128, on the Intel Mac and the M5 Pro.
 - **The multiply of 16-bit integers checks the 32-bit overflow too**
-  (2026-11-02). The vector multiply of `smallint` checks that the `i32`
+  (2026-11-02). The vector multiply of `i16` checks that the `i32`
   product did not overflow and that it fits 16 bits; the product of two
   integers of 16 bits cannot overflow an `i32`, so the first check is
   spent. A row of a dense column times a constant takes 9.8 instructions

@@ -1,7 +1,7 @@
 //! Whole-word comparisons of i64 values with a scalar, and of two i64
 //! columns, written once over the primitives of [`Vectors`].
 //!
-//! A Datum holds an i64 whole, so the Datum block loads like the dense
+//! A slot holds an i64 whole, so the block of slots loads like the dense
 //! one, without deinterleaving.
 
 use super::{Simd, Vectors};
@@ -17,22 +17,22 @@ pub fn filter_dense64(simd: Simd, values: &[i64; 64], scalar: i64, op: CompareOp
     unsafe { dense(simd, values, scalar, op) }
 }
 
-/// Rows of a Datum block whose i64 value satisfies `value op scalar` and
+/// Rows of a block of slots whose i64 value satisfies `value op scalar` and
 /// whose flag is not NULL, as bits in row order.
 #[inline]
-pub fn filter_datum64(
+pub fn filter_slots64(
     simd: Simd,
     values: &[u64; 64],
-    isnull: &[bool; 64],
+    nulls: &[bool; 64],
     scalar: i64,
     op: CompareOp,
 ) -> u64 {
     // SAFETY: as in filter_dense64.
-    unsafe { datum(simd, values, isnull, scalar, op) }
+    unsafe { slots(simd, values, nulls, scalar, op) }
 }
 
 /// The lanes where `left op right` over two whole-word sides of i64
-/// columns: dense or Datum storage, the two in any combination; a Datum
+/// columns: dense or in slots, the two in any combination; a slot
 /// is the whole word, so both load alike.
 #[inline]
 pub fn compare_sides64(simd: Simd, left: Side<'_>, right: Side<'_>, op: CompareOp) -> u64 {
@@ -40,14 +40,14 @@ pub fn compare_sides64(simd: Simd, left: Side<'_>, right: Side<'_>, op: CompareO
     unsafe { sides(simd, side_words(left), side_words(right), op) }
 }
 
-/// The 64 eight-byte words of a side, dense or Datum alike.
+/// The 64 eight-byte words of a side, dense or slots alike.
 #[inline(always)]
 fn side_words(side: Side<'_>) -> &[i64; 64] {
     match side {
         Side::Dense(values) => values,
         // SAFETY: `[u64; 64]` and `[i64; 64]` have the same size and
         // alignment, and every bit pattern is valid for both.
-        Side::Datum(values) => unsafe { &*values.as_ptr().cast::<[i64; 64]>() },
+        Side::Slots(values) => unsafe { &*values.as_ptr().cast::<[i64; 64]>() },
         Side::Scalar(_) => unreachable!("a scalar side"),
     }
 }
@@ -75,14 +75,14 @@ unsafe fn dense(simd: Simd, values: &[i64; 64], scalar: i64, op: CompareOp) -> u
     all(target_arch = "x86_64", not(miri)),
     target_feature(enable = "avx2")
 )]
-unsafe fn datum(
+unsafe fn slots(
     simd: Simd,
     values: &[u64; 64],
-    isnull: &[bool; 64],
+    nulls: &[bool; 64],
     scalar: i64,
     op: CompareOp,
 ) -> u64 {
-    datum_word(simd, values, isnull, scalar, op)
+    slots_word(simd, values, nulls, scalar, op)
 }
 
 #[cfg_attr(
@@ -104,17 +104,17 @@ fn dense_word<V: Vectors>(v: V, values: &[i64; 64], scalar: i64, op: CompareOp) 
 }
 
 #[inline(always)]
-fn datum_word<V: Vectors>(
+fn slots_word<V: Vectors>(
     v: V,
     values: &[u64; 64],
-    isnull: &[bool; 64],
+    nulls: &[bool; 64],
     scalar: i64,
     op: CompareOp,
 ) -> u64 {
     // SAFETY: as in dense_word.
     pack(v, op, scalar, |index| unsafe {
-        v.load_datums64(values, index)
-    }) & v.non_null_bits(isnull)
+        v.load_slots64(values, index)
+    }) & v.non_null_bits(nulls)
 }
 
 #[inline(always)]

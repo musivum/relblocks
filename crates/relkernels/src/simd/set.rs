@@ -31,12 +31,12 @@ pub fn set_dense(simd: Simd, values: &[i32; 64], keys: &[i32]) -> u64 {
     unsafe { dense_lanes(simd, values, keys) }
 }
 
-/// Rows of a Datum block whose i32 value is one of `keys`, NULL rows
+/// Rows of a block of slots whose i32 value is one of `keys`, NULL rows
 /// included as above.
 #[inline]
-pub fn set_datum(simd: Simd, values: &[u64; 64], keys: &[i32]) -> u64 {
-    // SAFETY: as in set_dense, for `datum_lanes`.
-    unsafe { datum_lanes(simd, values, keys) }
+pub fn set_slots(simd: Simd, values: &[u64; 64], keys: &[i32]) -> u64 {
+    // SAFETY: as in set_dense, for `slots_lanes`.
+    unsafe { slots_lanes(simd, values, keys) }
 }
 
 /// Rows of a dense block of i64 values that are one of `keys`, NULL rows
@@ -47,12 +47,12 @@ pub fn set_dense64(simd: Simd, values: &[i64; 64], keys: &[i64]) -> u64 {
     unsafe { lanes64(simd, values, keys) }
 }
 
-/// Rows of a Datum block whose i64 value is one of `keys`, NULL rows
+/// Rows of a block of slots whose i64 value is one of `keys`, NULL rows
 /// included as above.
 #[inline]
-pub fn set_datum64(simd: Simd, values: &[u64; 64], keys: &[i64]) -> u64 {
+pub fn set_slots64(simd: Simd, values: &[u64; 64], keys: &[i64]) -> u64 {
     // SAFETY: `[u64; 64]` and `[i64; 64]` have the same size and alignment,
-    // and every bit pattern is valid for both: a Datum holding an i64 is
+    // and every bit pattern is valid for both: a slot holding an i64 is
     // its bits.
     let values = unsafe { &*values.as_ptr().cast::<[i64; 64]>() };
     // SAFETY: as in set_dense, for `lanes64`.
@@ -89,11 +89,11 @@ unsafe fn dense_lanes(simd: Simd, values: &[i32; 64], keys: &[i32]) -> u64 {
     all(target_arch = "x86_64", not(miri)),
     target_feature(enable = "avx2")
 )]
-unsafe fn datum_lanes(simd: Simd, values: &[u64; 64], keys: &[i32]) -> u64 {
+unsafe fn slots_lanes(simd: Simd, values: &[u64; 64], keys: &[i32]) -> u64 {
     // SAFETY: as in `dense_lanes`.
     set32(
         simd,
-        |group| unsafe { simd.load_datums(values, group) },
+        |group| unsafe { simd.load_slots(values, group) },
         keys,
     )
 }

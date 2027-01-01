@@ -25,8 +25,8 @@ use core::arch::aarch64::{
 };
 
 use super::{
-    Neon, Vectors, byte_weights, lane_masks, load_datums, non_null_lanes, pack_lanes,
-    quarter_lanes, widen,
+    Neon, Vectors, byte_weights, lane_masks, load_slots, non_null_lanes, pack_lanes, quarter_lanes,
+    widen,
 };
 use crate::int32::Divisor;
 
@@ -45,10 +45,10 @@ impl Vectors for Neon {
     }
 
     #[inline]
-    unsafe fn load_datums(self, values: &[u64; 64], group: usize) -> int32x4_t {
+    unsafe fn load_slots(self, values: &[u64; 64], group: usize) -> int32x4_t {
         debug_assert!(group < 64 / Self::LANES);
-        // SAFETY: as in `load`, for the four Datums of the group.
-        unsafe { load_datums(values, group) }
+        // SAFETY: as in `load`, for the four slots of the group.
+        unsafe { load_slots(values, group) }
     }
 
     // NEON compares for each relation in one instruction, so each is its
@@ -109,9 +109,9 @@ impl Vectors for Neon {
     }
 
     #[inline]
-    fn non_null_bits(self, isnull: &[bool; 64]) -> u64 {
+    fn non_null_bits(self, nulls: &[bool; 64]) -> u64 {
         // SAFETY: as in `splat`.
-        unsafe { non_null_lanes(isnull) }
+        unsafe { non_null_lanes(nulls) }
     }
 
     #[inline(always)]
@@ -292,9 +292,9 @@ impl Vectors for Neon {
     }
 
     #[inline]
-    fn count_non_null(self, isnull: &[bool; 64], selected: u64) -> usize {
+    fn count_non_null(self, nulls: &[bool; 64], selected: u64) -> usize {
         // SAFETY: as in `splat`.
-        unsafe { count_non_null_lanes(isnull, selected) }
+        unsafe { count_non_null_lanes(nulls, selected) }
     }
 
     #[inline]
@@ -335,9 +335,9 @@ impl Vectors for Neon {
     }
 
     #[inline]
-    unsafe fn load_datums64(self, values: &[u64; 64], index: usize) -> int64x2_t {
+    unsafe fn load_slots64(self, values: &[u64; 64], index: usize) -> int64x2_t {
         debug_assert!(index < 64 / Self::LANES64);
-        // SAFETY: as in `load64`; a Datum holding an i64 is its bits.
+        // SAFETY: as in `load64`; a slot holding an i64 is its bits.
         unsafe { vld1q_s64(values.as_ptr().cast::<i64>().add(index * 2)) }
     }
 
@@ -535,11 +535,11 @@ impl Vectors for Neon {
     }
 }
 
-/// Selected non-NULL rows of a Datum block: the flags are compared with
+/// Selected non-NULL rows of a block of slots: the flags are compared with
 /// zero and counted as bytes, so that no `addv` per eight rows is needed.
 #[inline]
 #[target_feature(enable = "neon")]
-fn count_non_null_lanes(isnull: &[bool; 64], selected: u64) -> usize {
+fn count_non_null_lanes(nulls: &[bool; 64], selected: u64) -> usize {
     let weights = byte_weights();
     let one = vdupq_n_u8(1);
     // Per-lane counts stay at most four.
@@ -547,7 +547,7 @@ fn count_non_null_lanes(isnull: &[bool; 64], selected: u64) -> usize {
     for quarter in 0..4 {
         // SAFETY: a bool is one byte holding 0 or 1, and the sixteen bytes
         // read end within the array.
-        let flags = unsafe { vld1q_u8(isnull.as_ptr().cast::<u8>().add(quarter * 16)) };
+        let flags = unsafe { vld1q_u8(nulls.as_ptr().cast::<u8>().add(quarter * 16)) };
         let mut present = vceqzq_u8(flags);
         if selected != u64::MAX {
             let bits = (selected >> (quarter * 16)) as u16;

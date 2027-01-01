@@ -91,13 +91,13 @@ pub(crate) trait Vectors: Token + 'static {
     /// `group` must be below `64 / LANES`.
     unsafe fn load(self, values: &[i32; 64], group: usize) -> Self::I32;
 
-    /// The lanes of group `group` of a Datum block: the low half of each
+    /// The lanes of group `group` of a block of slots: the low half of each
     /// word, whatever its high half holds.
     ///
     /// # Safety
     ///
     /// `group` must be below `64 / LANES`.
-    unsafe fn load_datums(self, values: &[u64; 64], group: usize) -> Self::I32;
+    unsafe fn load_slots(self, values: &[u64; 64], group: usize) -> Self::I32;
 
     /// `value` in every lane.
     fn splat(self, value: i32) -> Self::I32;
@@ -139,9 +139,9 @@ pub(crate) trait Vectors: Token + 'static {
     /// `16 / LANES`, counted from the quarter's first, and for no other.
     fn pack_quarter(self, lanes: impl Fn(usize) -> Self::M32) -> u64;
 
-    /// The rows of a Datum block whose flag is false, as bits in the order
+    /// The rows of a block of slots whose flag is false, as bits in the order
     /// of its rows.
-    fn non_null_bits(self, isnull: &[bool; 64]) -> u64;
+    fn non_null_bits(self, nulls: &[bool; 64]) -> u64;
 
     /// The number of bits set in `bits`, one instruction on each set: a
     /// driver compiled for no set counts the present rows of each word
@@ -251,10 +251,10 @@ pub(crate) trait Vectors: Token + 'static {
     /// order of the i64 lanes.
     fn halves(self, lower: Self::I64, upper: Self::I64) -> (Self::I32, Self::I32);
 
-    /// The selected rows of a Datum block whose flag is false, counted:
-    /// `(non_null_bits(isnull) & selected).count_ones()`, each set by its
+    /// The selected rows of a block of slots whose flag is false, counted:
+    /// `(non_null_bits(nulls) & selected).count_ones()`, each set by its
     /// cheapest way.
-    fn count_non_null(self, isnull: &[bool; 64], selected: u64) -> usize;
+    fn count_non_null(self, nulls: &[bool; 64], selected: u64) -> usize;
 
     /// `a ^ b` in every lane.
     fn xor(self, a: Self::I32, b: Self::I32) -> Self::I32;
@@ -284,13 +284,13 @@ pub(crate) trait Vectors: Token + 'static {
     /// `index` must be below `64 / LANES64`.
     unsafe fn load64(self, values: &[i64; 64], index: usize) -> Self::I64;
 
-    /// The lanes of vector `index` of a Datum block of i64 values: a
+    /// The lanes of vector `index` of a block of slots of i64 values: a
     /// word holds an i64 whole.
     ///
     /// # Safety
     ///
     /// `index` must be below `64 / LANES64`.
-    unsafe fn load_datums64(self, values: &[u64; 64], index: usize) -> Self::I64;
+    unsafe fn load_slots64(self, values: &[u64; 64], index: usize) -> Self::I64;
 
     /// `value` in every i64 lane.
     fn splat64(self, value: i64) -> Self::I64;
@@ -420,7 +420,7 @@ macro_rules! unreachable_vectors {
                 match self {}
             }
 
-            unsafe fn load_datums(self, _: &[u64; 64], _: usize) -> Self {
+            unsafe fn load_slots(self, _: &[u64; 64], _: usize) -> Self {
                 match self {}
             }
 
@@ -584,7 +584,7 @@ macro_rules! unreachable_vectors {
                 match self {}
             }
 
-            unsafe fn load_datums64(self, _: &[u64; 64], _: usize) -> Self {
+            unsafe fn load_slots64(self, _: &[u64; 64], _: usize) -> Self {
                 match self {}
             }
 
@@ -715,17 +715,17 @@ use core::arch::aarch64::{
 };
 
 pub use aggregate::{
-    count_datum, max_datum, max_dense, min_datum, min_dense, sum_datum, sum_dense,
+    count_slots, max_dense, max_slots, min_dense, min_slots, sum_dense, sum_slots,
 };
-pub use aggregate64::{max_datum64, max_dense64, min_datum64, min_dense64};
-pub use arith::{add, add_smallint, div, mul, mul_smallint, rem, sub, sub_smallint};
+pub use aggregate64::{max_dense64, max_slots64, min_dense64, min_slots64};
+pub use arith::{add, add_int16, div, mul, mul_int16, rem, sub, sub_int16};
 pub use arith64::{add64, sub64};
-pub use cast::{widen_datum, widen_dense};
-pub use filter::{compare_sides, filter_datum, filter_dense};
-pub use filter64::{compare_sides64, filter_datum64, filter_dense64};
+pub use cast::{widen_dense, widen_slots};
+pub use filter::{compare_sides, filter_dense, filter_slots};
+pub use filter64::{compare_sides64, filter_dense64, filter_slots64};
 pub use hash::{combine, combine_nulls, hash, hash_nulls};
 pub use hash64::{combine_nulls64, combine64, hash_nulls64, hash64};
-pub use set::{set_datum, set_datum64, set_dense, set_dense64};
+pub use set::{set_dense, set_dense64, set_slots, set_slots64};
 
 /// Bit weights of the four lanes of each group in a 16-row quarter.
 #[cfg(all(target_arch = "aarch64", not(miri)))]
@@ -742,14 +742,14 @@ const BYTE_WEIGHTS: [u8; 16] = [1, 2, 4, 8, 16, 32, 64, 128, 1, 2, 4, 8, 16, 32,
 #[cfg(all(target_arch = "aarch64", not(miri)))]
 #[inline]
 #[target_feature(enable = "neon")]
-fn non_null_lanes(isnull: &[bool; 64]) -> u64 {
+fn non_null_lanes(nulls: &[bool; 64]) -> u64 {
     // SAFETY: sixteen weights.
     let weights = unsafe { vld1q_u8(BYTE_WEIGHTS.as_ptr()) };
     let mut bits = 0;
     for quarter in 0..4 {
         // SAFETY: a bool is one byte holding 0 or 1, and the sixteen bytes
         // read end within the array.
-        let flags = unsafe { vld1q_u8(isnull.as_ptr().cast::<u8>().add(quarter * 16)) };
+        let flags = unsafe { vld1q_u8(nulls.as_ptr().cast::<u8>().add(quarter * 16)) };
         let present = vandq_u8(vceqzq_u8(flags), weights);
         let low = u64::from(vaddv_u8(vget_low_u8(present)));
         let high = u64::from(vaddv_u8(vget_high_u8(present)));
@@ -818,15 +818,15 @@ fn lane_masks(bits: u8, weights: uint8x8_t) -> (uint32x4_t, uint32x4_t) {
     )
 }
 
-/// Four i32 values from four Datums: the low half of each, kept by uzp1.
+/// Four i32 values from four slots: the low half of each, kept by uzp1.
 ///
 /// # Safety
 ///
-/// `group` must be below 16 so that the four Datums read end within the array.
+/// `group` must be below 16 so that the four slots read end within the array.
 #[cfg(all(target_arch = "aarch64", not(miri)))]
 #[inline]
 #[target_feature(enable = "neon")]
-unsafe fn load_datums(values: &[u64; 64], group: usize) -> int32x4_t {
+unsafe fn load_slots(values: &[u64; 64], group: usize) -> int32x4_t {
     // SAFETY: the caller keeps `group` below 16.
     let (first, second) = unsafe {
         let start = values.as_ptr().add(group * 4);
