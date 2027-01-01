@@ -79,8 +79,9 @@ compiler only warns of it.
   - `text::bpchar_len`, a count of bytes, is `lengths` of
     `Length::TrimmedChars` with `Chars::Bytes`, whatever the encoding;
   - `text::char_offset` of `n` characters is the length that `pieces`
-    gives for `Piece::Left(n)`, with an `n` below 0 taken as 0, since
-    `Left` of a negative `n` drops characters from the end;
+    gives for `Piece::Left`, with `n.clamp(0, i32::MAX.into()) as i32`:
+    `n` was an `i64` and `Left` takes an `i32`, and `Left` of a negative
+    `n` drops characters from the end;
   - `text::Piece::bounds` is `pieces`, which gives a start and a length
     where `bounds` gave a start and an end.
 - `text::MAX_PIECES`: the text of `Like::parse` gives the number, 32,

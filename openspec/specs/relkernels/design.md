@@ -124,12 +124,68 @@ the crate does not promise to notice a source that is too short.
 - **After an error the results are the caller's to discard**, but for a
   call refused for its counts of rows, which changes nothing.
 
+## The names
+
+Every database has words of its own for the same types: an `i64` is an
+`int8` in one, a `bigint` in another. A name of the crate takes none of
+them. It says Rust's type, the width, or what the item does, and the
+private names follow the same rule.
+
+- **Functions say `i32`, modules `int32`**, so that a reader of a path
+  sees whether it names the module or Rust's type.
+- **`int16` reads and writes `i32`.** Its values are 16-bit integers
+  kept in an `i32` with their sign. The name tells the range of what its
+  arithmetic gives; what it takes is in the module's text.
+- **A slot is 8 bytes that hold one row's value** (`WordBlock::Slots`).
+  "Word" is taken: it names 64 rows of a mask, any 8 bytes, and the part
+  of a string it sorts by.
+- **`fmix32` is the name its author gave it.** It is the last step of
+  MurmurHash3, and not that hash of 4 bytes, which gives other values.
+- **`TrailingSpaces` says whether they count in a comparison.** It was
+  a `bool` beside another, and a swapped pair compiled.
+- **Words that many engines and libraries share stay**: text, decimal
+  and integer, as in `decimal::Term::Integer`, `hash_combine`, `Octets`,
+  `Like`, and SQL's functions `Substring`, `Left` and `Right`.
+
+An error of a result out of range names Rust's type too. A host tells
+its users of it by the variant, in the words they know.
+
+Each item that the crate defines has one path, so that a reader of two
+files of a host sees that they use one type: the operations and the
+error of integers are in `ops`, and what the key hashes of both widths
+share in `hash`. The masks of rows are `relhash`'s, and are at this
+crate's root too, so that a host of `relkernels` alone names one crate.
+
+A function that is only a step of another is private. Some functions of
+one value are public, since a host needs them beside the batch's:
+
+- `fmix32`, `hash_combine` and `int64::fold` are the hash of a key, step
+  by step, for a host that hashes a key by itself and must meet the
+  hashes of a batch.
+- `text::sort_word` is one row's word of `sort_words`, and
+  `text::order_by_word` the whole order that those words begin, which a
+  sort needs for two equal ones.
+- `KeySet::contains` is the plain question to a set.
+
+`.github/scripts/check-specs.sh` searches the listing of the public API
+for a database's names of types. Its list has the ones that this kind of
+code is likely to bring, and a review looks for others. It cannot see
+the text of an error: a test holds those.
+
 ## What we decided not to do
 
-- **Rename `bpchar` and `WordBlock::Datum`.** A `Datum` word is a value
-  in 64 bits, which any engine may use; `bpchar` is `char(n)`, whose
-  trailing spaces do not count in PostgreSQL, as its text says. The
-  words are PostgreSQL's, and a new name would reach into every reader.
+- **Aliases of the names that a version changes.** They would keep the
+  words that left, and a variant with fields cannot have one. The
+  changelog gives each old name beside its new one.
+- **One module for `i32` and `i64`** in place of two with functions of
+  the same names. The drivers inside are generic over the width already,
+  but their trait holds the vector code and the operands of a whole
+  word, and two modules let it stay private. A host's entry points stay
+  one for each width either way.
+- **One way to pass a mask of rows.** Some functions take a
+  `RowMaskView` by reference and some by value. One way would be
+  plainer, but each call of the other form would change in every host,
+  with a review of its loops, for no other gain.
 - **A copy of the strategies of the tests.** The tests draw values and
   masks from `edgecases`, a git dev-dependency from `musivum/testkit`,
   which packing leaves out: the packed crate builds alone, and its
@@ -152,8 +208,10 @@ the crate does not promise to notice a source that is too short.
 - **`crates/relkernels/src/int/`**, **`crates/relkernels/src/int32/`**,
   **`crates/relkernels/src/int64/`**,
   **`crates/relkernels/src/int16.rs`**,
-  **`crates/relkernels/src/ops.rs`**: the integers, their drivers shared
-  by the widths, and their operations and errors.
+  **`crates/relkernels/src/ops.rs`**,
+  **`crates/relkernels/src/hash.rs`**: the integers, their drivers
+  shared by the widths, their operations and errors, and what the key
+  hashes of both widths share.
 - **`crates/relkernels/src/set.rs`**,
   **`crates/relkernels/src/count.rs`**,
   **`crates/relkernels/src/cast.rs`**: the sets, the count, the casts.

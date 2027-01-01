@@ -238,8 +238,8 @@ tessera-bench --base <rev> --candidate <rev> --disasm \
 hold the same version of each crate: a release raises a version in a
 commit of its own, after the comparison. Run it once without
 `--bench`; once with `--bench` for each program that this run skips; and
-once with `--module kernels`, and for `relspill` with `--module nodes`
-too.
+once with `--module kernels`, for `relkernels` with `--module parquet`
+too, and for `relspill` with `--module nodes`.
 
 A change of public names has no one revision of the host that builds over
 both checkouts. Its candidate is then a revision of the host with the new
