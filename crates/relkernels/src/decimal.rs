@@ -628,40 +628,6 @@ impl Sum {
     }
 }
 
-/// Add the selected rows' decimals to `total`, NULL rows skipped: a row
-/// that is not a decimal, or that [`Sum::add`] refuses, goes to `rest`,
-/// whose other bits are cleared, for the caller to add by its own means;
-/// exact sums add in any order. [`sum_terms`] over the source's
-/// arguments as terms.
-///
-/// # Errors
-///
-/// Masks of different row counts, or a sum past its bound, of a scale
-/// past 18 or of a count past [`SUM_COUNT_MOST`], fail before any mutation.
-pub fn sum(
-    source: &impl Source,
-    rows: RowMaskView<'_>,
-    total: &mut Sum,
-    rest: &mut RowMask<'_>,
-) -> Result<()> {
-    sum_terms(&SourceTerms(source), rows, total, rest)
-}
-
-/// A source's arguments as terms: a decimal one, anything else one the
-/// caller adds.
-struct SourceTerms<'s, S>(&'s S);
-
-impl<S: Source> Terms for SourceTerms<'_, S> {
-    #[inline(always)]
-    fn term(&self, row: usize) -> Term {
-        match self.0.get(row) {
-            Arg::Null => Term::Null,
-            Arg::Decimal(decimal) => Term::Decimal(decimal),
-            _ => Term::Other,
-        }
-    }
-}
-
 /// Add the selected rows' terms to `total`, as [`Sum::add`] adds them one
 /// by one, NULL rows skipped: the rows a source hands over in bulk
 /// ([`Terms::fold_decimals`]) a word at a time, the others term by term, an

@@ -413,6 +413,10 @@ fn sum_adds_every_decimal_and_leaves_the_rest() {
 
 fn sum_adds(column: &Column, selected: &[u64]) {
     let nrows = column.0.len();
+    let terms = ArgTerms {
+        column,
+        bulk: false,
+    };
     let mut total = Sum::default();
     let mut rest = words(nrows, |_| true);
     // Two calls over halves of the selection, as batches come.
@@ -423,8 +427,8 @@ fn sum_adds(column: &Column, selected: &[u64]) {
             .map(|(word, &bits)| if word % 2 == half { bits } else { 0 })
             .collect();
         let mut left = words(nrows, |_| false);
-        decimal::sum(
-            column,
+        decimal::sum_terms(
+            &terms,
             RowMaskView::try_new(nrows, &part).unwrap(),
             &mut total,
             &mut RowMask::try_new(nrows, &mut left).unwrap(),
@@ -480,8 +484,8 @@ fn sum_adds(column: &Column, selected: &[u64]) {
         count: 0,
     };
     assert!(
-        decimal::sum(
-            column,
+        decimal::sum_terms(
+            &terms,
             RowMaskView::try_new(nrows, selected).unwrap(),
             &mut past,
             &mut RowMask::try_new(nrows, &mut rest).unwrap(),

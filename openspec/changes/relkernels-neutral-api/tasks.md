@@ -33,7 +33,7 @@ pattern matches, as the design says.
 - [x] 2.4 One path for each shared item: `ops` and the new module
       `hash`, with `fmix32` and the shared private constant of a NULL
       key
-- [ ] 2.5 `decimal::sum` with its adapter goes, and the four functions
+- [x] 2.5 `decimal::sum` with its adapter goes, and the four functions
       and the constant of `text` become private; their rules move into
       the texts of `pieces`, `lengths` and `Like::parse`. Check besides:
       `cargo kani -p relkernels`
