@@ -33,6 +33,4 @@ pub use arith::{arith_columns, arith_scalar, arith_scalar_left};
 pub use compare::compare_columns;
 pub(crate) use divisor::Divisor;
 pub use filter::filter;
-pub use hash::{NullKeys, fold, hash, hash_combine, hash_next, murmurhash32};
-
-pub use crate::ops::{ArithOp, ArithmeticError, CompareOp};
+pub use hash::{fold, hash, hash_next};

@@ -2,7 +2,8 @@
 //! columns, written once over the primitives of [`Vectors`].
 
 use super::{Simd, Vectors};
-use crate::int32::{CompareOp, Side};
+use crate::int32::Side;
+use crate::ops::CompareOp;
 
 /// Rows of a dense block whose value satisfies `value op scalar`, as bits in
 /// row order. NULL rows compare like any other and are masked by the caller.

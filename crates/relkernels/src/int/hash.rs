@@ -8,8 +8,7 @@ use anyhow::{Context, Result, ensure};
 
 use super::{IntLane, Side};
 use crate::BULK_MIN_ROWS;
-use crate::int32::hash::NULL_KEY;
-use crate::int32::{NullKeys, hash_combine, murmurhash32};
+use crate::hash::{NULL_KEY, NullKeys, fmix32, hash_combine};
 use crate::simd::{Token, Vectors};
 
 /// The driver of [`crate::int32::hash`] and [`crate::int64::hash`].
@@ -223,7 +222,7 @@ where
     for (row, value) in column.word_values(index, selected)? {
         let some = value.is_some();
         let key = value.map_or(NULL_KEY, T::key);
-        hashes[row] = fold(hashes[row], murmurhash32(key));
+        hashes[row] = fold(hashes[row], fmix32(key));
         present |= u64::from(some | !reject) << (row % 64);
     }
     Ok(present)

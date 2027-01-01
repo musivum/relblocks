@@ -10,13 +10,13 @@ use anyhow::{Result, ensure};
 use edgecases::{Int, flags, integer, nrows, property, values, words};
 use proptest::prelude::*;
 use proptest::sample::select;
-use relkernels::int32::{NullKeys, hash_combine, murmurhash32};
+use relkernels::hash::{NullKeys, fmix32, hash_combine};
 use relkernels::{ColumnReader, ColumnView, RowMask, RowMaskView, WordValues};
 use relkernels::{int32, int64};
 
 /// What an untouched hash slot holds.
 const SENTINEL: u32 = 0x5a5a_5a5a;
-/// The hash of a NULL key under the group policy: `murmurhash32(0x9e3779b9)`.
+/// The hash of a NULL key under the group policy: `fmix32(0x9e3779b9)`.
 const NULL_HASH: u32 = 0x92ca_2f0e;
 
 /// An independent port of PostgreSQL's `murmurhash32`.
@@ -280,21 +280,18 @@ fn known_values_match_postgresql() {
         (i32::MAX, 0xf9cc_0ea8),
         (7, 0x18c9_aec4),
     ] {
-        assert_eq!(murmurhash32(key as u32), expected, "{key}");
+        assert_eq!(fmix32(key as u32), expected, "{key}");
         assert_eq!(model_murmur(key as u32), expected, "{key}");
     }
-    assert_eq!(murmurhash32(0x9e37_79b9), NULL_HASH);
+    assert_eq!(fmix32(0x9e37_79b9), NULL_HASH);
     assert_eq!(hash_combine(0x1234_5678, 0x9abc_def0), 0xd8a3_5a3f);
     assert_eq!(model_combine(0x1234_5678, 0x9abc_def0), 0xd8a3_5a3f);
-    assert_eq!(hash_combine(murmurhash32(1), murmurhash32(2)), 0x6647_dc1b);
+    assert_eq!(hash_combine(fmix32(1), fmix32(2)), 0x6647_dc1b);
     assert_eq!(
-        hash_combine(
-            hash_combine(murmurhash32(1), murmurhash32(2)),
-            murmurhash32(3)
-        ),
+        hash_combine(hash_combine(fmix32(1), fmix32(2)), fmix32(3)),
         0xa9f6_f7bd
     );
-    assert_eq!(hash_combine(murmurhash32(42), NULL_HASH), 0x5b6b_3e42);
+    assert_eq!(hash_combine(fmix32(42), NULL_HASH), 0x5b6b_3e42);
 }
 
 #[test]
@@ -335,32 +332,22 @@ fn an_int8_in_int4_range_hashes_like_its_int4(small: &[i32]) -> Result<()> {
         int32::hash(
             &narrow_column,
             &rows,
-            int32::NullKeys::Reject,
+            NullKeys::Reject,
             &mut narrow,
             &mut valid,
         )?;
-        int32::hash_next(
-            &narrow_column,
-            int32::NullKeys::Reject,
-            &mut narrow,
-            &mut valid,
-        )?;
+        int32::hash_next(&narrow_column, NullKeys::Reject, &mut narrow, &mut valid)?;
     }
     {
         let mut valid = RowMask::try_new(nrows, &mut broad_words)?;
         int64::hash(
             &broad_column,
             &rows,
-            int64::NullKeys::Reject,
+            NullKeys::Reject,
             &mut broad,
             &mut valid,
         )?;
-        int64::hash_next(
-            &broad_column,
-            int64::NullKeys::Reject,
-            &mut broad,
-            &mut valid,
-        )?;
+        int64::hash_next(&broad_column, NullKeys::Reject, &mut broad, &mut valid)?;
     }
     assert_eq!(narrow, broad, "one key and a chain of two");
     assert_eq!(narrow_words, broad_words);
@@ -372,16 +359,11 @@ fn an_int8_in_int4_range_hashes_like_its_int4(small: &[i32]) -> Result<()> {
     int32::hash(
         &narrow_column,
         &rows,
-        int32::NullKeys::Reject,
+        NullKeys::Reject,
         &mut mixed,
         &mut valid,
     )?;
-    int64::hash_next(
-        &broad_column,
-        int64::NullKeys::Reject,
-        &mut mixed,
-        &mut valid,
-    )?;
+    int64::hash_next(&broad_column, NullKeys::Reject, &mut mixed, &mut valid)?;
     assert_eq!(mixed, narrow);
     Ok(())
 }
@@ -400,16 +382,11 @@ fn further_keys_combine_in_order() -> Result<()> {
     int64::hash(
         &first_column,
         &rows,
-        int64::NullKeys::Reject,
+        NullKeys::Reject,
         &mut hashes,
         &mut valid,
     )?;
-    int64::hash_next(
-        &second_column,
-        int64::NullKeys::Reject,
-        &mut hashes,
-        &mut valid,
-    )?;
+    int64::hash_next(&second_column, NullKeys::Reject, &mut hashes, &mut valid)?;
     assert_eq!(words, [0b1011], "the NULL second key rejects row 2");
     for row in [0, 1, 3] {
         let expected = model_combine(
@@ -422,7 +399,7 @@ fn further_keys_combine_in_order() -> Result<()> {
 }
 
 fn reject_narrows_valid_and_group_hashes_nulls_as_one_key<T: Key>() -> Result<()> {
-    let key = |value| murmurhash32(T::spread(value).model_key());
+    let key = |value| fmix32(T::spread(value).model_key());
     // Row 1 is NULL, row 3 is not selected.
     let keys = [10, 20, 30, 40].map(T::spread);
     let column = ColumnView::try_new(&keys, Some(RowMaskView::try_new(4, &[0b1101])?))?;

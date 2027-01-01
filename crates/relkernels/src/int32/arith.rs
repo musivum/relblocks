@@ -50,7 +50,8 @@ use crate::ops::ArithOp;
 /// ```
 /// use std::mem::MaybeUninit;
 /// use relkernels::{ColumnView, RowMask, RowMaskView};
-/// use relkernels::int32::{ArithOp, arith_scalar};
+/// use relkernels::int32::arith_scalar;
+/// use relkernels::ops::ArithOp;
 ///
 /// let values = [10, 20, 30, 40];
 /// let non_nulls = RowMaskView::try_new(4, &[0b1101])?;

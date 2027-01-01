@@ -36,6 +36,13 @@ the text of an error.
   functions of like names cut any white space.
 - `WordBlock::Datum { values, isnull }` is `WordBlock::Slots { values,
   nulls }`.
+- Each item that several modules gave has one path:
+  - `ArithOp`, `ArithmeticError` and `CompareOp` are in `ops`, and no
+    longer in `int32`, `int64`, `int16` and `decimal` too;
+  - `NullKeys` and `hash_combine` are in the new module `hash`, and no
+    longer in `int32` and `int64`;
+  - `murmurhash32` is `hash::fmix32`, the name its author gave it: it
+    is the last step of MurmurHash3 and not that hash of 4 bytes.
 
 ## 0.1.0
 

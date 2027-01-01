@@ -1,4 +1,4 @@
-//! Whole-word key hashes: `murmurhash32` of every lane, optionally folded
+//! Whole-word key hashes: `fmix32` of every lane, optionally folded
 //! into the lanes' previous hashes with `hash_combine`, written once over
 //! the primitives of [`Vectors`].
 //!
@@ -14,8 +14,8 @@
 #![cfg_attr(miri, allow(unreachable_code, unused_variables))]
 
 use super::{Simd, Vectors};
+use crate::hash::NULL_KEY;
 use crate::int32::Side;
-use crate::int32::hash::NULL_KEY;
 
 /// The hash of every lane's key into `out`.
 #[inline]
@@ -101,7 +101,7 @@ pub(super) fn combined<V: Vectors>(
     v.xor(previous, t)
 }
 
-/// murmurhash32 in every lane.
+/// fmix32 in every lane.
 #[inline]
 #[cfg_attr(
     all(target_arch = "aarch64", not(miri)),
@@ -211,7 +211,8 @@ mod tests {
     use proptest::prelude::*;
 
     use super::{combine, combine_nulls, hash, hash_nulls};
-    use crate::int32::{Side, hash_combine, murmurhash32};
+    use crate::hash::{fmix32, hash_combine};
+    use crate::int32::Side;
     use crate::simd::{Simd, Token};
 
     /// Any word of keys leaning to the edges, any NULL lanes and any
@@ -238,12 +239,12 @@ mod tests {
             return;
         };
         let datums = dense.map(|key| i64::from(key) as u64);
-        let expected_hash = dense.map(|key| murmurhash32(key as u32));
+        let expected_hash = dense.map(|key| fmix32(key as u32));
         let expected_hash_nulls: [u32; 64] = std::array::from_fn(|lane| {
             if non_nulls & (1 << lane) != 0 {
-                murmurhash32(dense[lane] as u32)
+                fmix32(dense[lane] as u32)
             } else {
-                murmurhash32(0x9e37_79b9)
+                fmix32(0x9e37_79b9)
             }
         });
         let expected_combine: [u32; 64] =
