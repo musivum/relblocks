@@ -8,8 +8,11 @@ users raises the second number, and any other change the third.
 
 The crate speaks of Rust's types alone, where some of its names and of
 its errors' texts were PostgreSQL's. What each function computes is as
-before. The compiler finds every place to change but the ones that read
-the text of an error.
+before. The compiler finds every place to change but two: one that reads
+the text of an error, and a `match` that names the variants of
+`ArithmeticError` without their type, after `use ArithmeticError::*`. An
+old name there is a new variable, which matches every error, and the
+compiler only warns of it.
 
 ### Changed
 
@@ -37,12 +40,15 @@ the text of an error.
 - `WordBlock::Datum { values, isnull }` is `WordBlock::Slots { values,
   nulls }`.
 - Each item that several modules gave has one path:
-  - `ArithOp`, `ArithmeticError` and `CompareOp` are in `ops`, and no
-    longer in `int32`, `int64`, `int16` and `decimal` too;
+  - `ArithOp` and `ArithmeticError` are in `ops`, and no longer in
+    `int32`, `int64` and `smallint` too;
+  - `CompareOp` is in `ops`, and no longer in `int32`, `int64` and
+    `decimal` too;
   - `NullKeys` and `hash_combine` are in the new module `hash`, and no
     longer in `int32` and `int64`;
-  - `murmurhash32` is `hash::fmix32`, the name its author gave it: it
-    is the last step of MurmurHash3 and not that hash of 4 bytes.
+  - `murmurhash32` of `int32` and `int64` is `hash::fmix32`, the name
+    its author gave it: it is the last step of MurmurHash3 and not that
+    hash of 4 bytes.
 - `text::compare` takes `TrailingSpaces::Compare` or `Ignore` in the
   place of its second `bool`, which was `bpchar`: `false` is `Compare`
   and `true` is `Ignore`.
@@ -57,6 +63,7 @@ the text of an error.
   struct SourceTerms<'s, S>(&'s S);
 
   impl<S: Source> Terms for SourceTerms<'_, S> {
+      #[inline(always)]
       fn term(&self, row: usize) -> Term {
           match self.0.get(row) {
               Arg::Null => Term::Null,
@@ -66,9 +73,16 @@ the text of an error.
       }
   }
   ```
-- `text::char_count`, `char_offset`, `bpchar_len` and `Piece::bounds`,
-  which work on one string as steps of `lengths`, `pieces` and
-  `compare`. A caller uses these, over a batch of one row if need be.
+- The functions of one string, which were steps of the batch functions.
+  A caller uses those, over a batch of one row if need be:
+  - `text::char_count` is `lengths` of `Length::Chars`;
+  - `text::bpchar_len`, a count of bytes, is `lengths` of
+    `Length::TrimmedChars` with `Chars::Bytes`, whatever the encoding;
+  - `text::char_offset` of `n` characters is the length that `pieces`
+    gives for `Piece::Left(n)`, with an `n` below 0 taken as 0, since
+    `Left` of a negative `n` drops characters from the end;
+  - `text::Piece::bounds` is `pieces`, which gives a start and a length
+    where `bounds` gave a start and an end.
 - `text::MAX_PIECES`: the text of `Like::parse` gives the number, 32,
   and its `None` tells that a pattern is not taken.
 
