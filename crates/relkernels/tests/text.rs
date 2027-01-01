@@ -15,7 +15,9 @@ use proptest::sample::select;
 use std::mem::MaybeUninit;
 
 use edgecases::{edge, property};
-use relkernels::text::{self, Bounds, Chars, Length, Like, Piece, Strings, Text, lengths, like};
+use relkernels::text::{
+    self, Bounds, Chars, Length, Like, Piece, Strings, Text, TrailingSpaces, lengths, like,
+};
 use relkernels::{RowMask, RowMaskView};
 
 /// Rows of strings for the batch functions: a NULL in every seventh, a
@@ -446,7 +448,7 @@ fn a_bpchar_scalar_prepared_once_compares_as_one_read_per_row() {
                         match (prepared, scalar_left) {
                             (true, false) => text::compare(
                                 equal,
-                                true,
+                                TrailingSpaces::Ignore,
                                 &column,
                                 &Scalar(scalar.clone()),
                                 &mut rows,
@@ -454,7 +456,7 @@ fn a_bpchar_scalar_prepared_once_compares_as_one_read_per_row() {
                             )?,
                             (true, true) => text::compare(
                                 equal,
-                                true,
+                                TrailingSpaces::Ignore,
                                 &Scalar(scalar.clone()),
                                 &column,
                                 &mut rows,
@@ -462,7 +464,7 @@ fn a_bpchar_scalar_prepared_once_compares_as_one_read_per_row() {
                             )?,
                             (false, false) => text::compare(
                                 equal,
-                                true,
+                                TrailingSpaces::Ignore,
                                 &column,
                                 &Repeated(scalar.clone()),
                                 &mut rows,
@@ -470,7 +472,7 @@ fn a_bpchar_scalar_prepared_once_compares_as_one_read_per_row() {
                             )?,
                             (false, true) => text::compare(
                                 equal,
-                                true,
+                                TrailingSpaces::Ignore,
                                 &Repeated(scalar.clone()),
                                 &column,
                                 &mut rows,
@@ -583,13 +585,13 @@ fn two_columns_compare_by_their_bytes() -> Result<()> {
         selected[row / 64] |= 1 << (row % 64);
     }
     let chosen = bits(&selected, nrows);
-    for bpchar in [false, true] {
+    for spaces in [TrailingSpaces::Compare, TrailingSpaces::Ignore] {
         for equal in [true, false] {
             let mut kept = selected.clone();
             let mut rest = vec![0_u64; kept.len()];
             text::compare(
                 equal,
-                bpchar,
+                spaces,
                 &left,
                 &right,
                 &mut RowMask::try_new(nrows, &mut kept)?,
@@ -598,7 +600,7 @@ fn two_columns_compare_by_their_bytes() -> Result<()> {
             let (kept, rest) = (bits(&kept, nrows), bits(&rest, nrows));
             let trim = |bytes: &[u8]| -> Vec<u8> {
                 let mut bytes = bytes.to_vec();
-                while bpchar && bytes.last() == Some(&b' ') {
+                while spaces == TrailingSpaces::Ignore && bytes.last() == Some(&b' ') {
                     bytes.pop();
                 }
                 bytes
@@ -613,7 +615,7 @@ fn two_columns_compare_by_their_bytes() -> Result<()> {
                 assert_eq!(
                     (kept[row], rest[row]),
                     expected,
-                    "bpchar {bpchar}, equal {equal}, row {row}"
+                    "{spaces:?}, equal {equal}, row {row}"
                 );
             }
         }

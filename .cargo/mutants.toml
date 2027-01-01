@@ -199,7 +199,7 @@ exclude_re = [
     "replace (Terms::fold_decimals -> Option<DecimalWord>|ColumnReader::word_block -> Option<WordBlock<'_, Self::Value>>) with None$",
     "set\\.rs:[0-9]+:[0-9]+: replace match guard selected == 0 with false in in_set$",
     "text\\.rs:64:13: replace & with [|^] in utf8_length$",
-    "text\\.rs:545:[0-9]+: replace (match guard end < 1 with false|< with (==|<=)) in Piece::bounds$",
+    "text\\.rs:556:[0-9]+: replace (match guard end < 1 with false|< with (==|<=)) in Piece::bounds$",
     "replace OwnedTable::chunk_is_empty -> Result<bool> with Ok\\(false\\)$",
     "replace Access<'r, R>::room -> Result<\\(usize, usize\\)> with ",
     "replace (prefetch|<impl Region for RawRegion>::prefetch(_record)?|Access<'r, R>::prefetch_(bucket|record)) with \\(\\)$",
