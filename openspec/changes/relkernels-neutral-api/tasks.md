@@ -55,7 +55,7 @@ pattern matches, as the design says.
 
 ## 4. The host, over the change
 
-- [ ] 4.1 A branch of Tessera with the new names, and with a test that
+- [x] 4.1 A branch of Tessera with the new names, and with a test that
       each of the two `bool`s of `tess_text_compare` reaches its own
       parameter, over equal strings and strings that differ only in
       trailing spaces. Its
@@ -64,7 +64,7 @@ pattern matches, as the design says.
       that uses them, and moves the locks. Check: `cargo metadata
       --locked`, `make rust-check`, `make install` and `make
       installcheck`, and the check of the specs there
-- [ ] 4.2 The comparison of Tessera's machine code, as the measurement
+- [x] 4.2 The comparison of Tessera's machine code, as the measurement
       plan says, from the commit before the patch, with the list of
       pairs and of every loop longer than the base's. Check: the ids of
       the runs in the description of the pull request
