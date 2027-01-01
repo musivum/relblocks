@@ -70,17 +70,13 @@ or a `u32` goes as a wider signed integer, and there is no kernel for a
 know a calendar: for these `source::map_rows` runs the caller's own
 function of one row, of one argument or two, over a batch.
 
-Some names in the crate are those of PostgreSQL's types: `bpchar` is
-`char(n)`, a string whose trailing spaces do not count, and `Datum` is a
-word of 8 bytes that holds a value.
-
 The vector code reads a column's integers from memory in one of two
 forms, 64 rows at a time (`WordBlock`):
 
 - **dense**: the values side by side, 4 or 8 bytes each, and a `u64`
   whose bits are the rows that are not NULL;
-- **a word a row**: a `u64` for each value, whatever its type, with an
-  `i32` in its low 32 bits, and a `bool` for NULL.
+- **slots**: a `u64` for each value, whatever its type, with an `i32`
+  in its low 32 bits, and a `bool` for NULL.
 
 A column in any other form gives its values one at a time.
 

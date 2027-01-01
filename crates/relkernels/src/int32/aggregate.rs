@@ -117,7 +117,7 @@ mod bulk {
         let mask = present(set, &block, selected);
         let total = match block {
             WordBlock::Dense { values, .. } => simd::sum_dense(set, values, mask),
-            WordBlock::Datum { values, .. } => simd::sum_datum(set, values, mask),
+            WordBlock::Slots { values, .. } => simd::sum_datum(set, values, mask),
         };
         (set.count_bits(mask), total)
     }

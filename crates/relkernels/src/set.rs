@@ -105,9 +105,9 @@ impl SetValue for i32 {
             WordBlock::Dense { values, non_nulls } => {
                 (simd::set_dense(simd, values, keys), non_nulls)
             }
-            WordBlock::Datum { values, isnull } => (
+            WordBlock::Slots { values, nulls } => (
                 simd::set_datum(simd, values, keys),
-                simd.non_null_bits(isnull),
+                simd.non_null_bits(nulls),
             ),
         }
     }
@@ -122,9 +122,9 @@ impl SetValue for i64 {
             WordBlock::Dense { values, non_nulls } => {
                 (simd::set_dense64(simd, values, keys), non_nulls)
             }
-            WordBlock::Datum { values, isnull } => (
+            WordBlock::Slots { values, nulls } => (
                 simd::set_datum64(simd, values, keys),
-                simd.non_null_bits(isnull),
+                simd.non_null_bits(nulls),
             ),
         }
     }
@@ -302,9 +302,9 @@ mod tests {
         }
         fn word_block(&self, word_index: usize) -> Option<WordBlock<'_, T>> {
             let base = word_index * 64;
-            (base + 64 <= self.values.len()).then(|| WordBlock::Datum {
+            (base + 64 <= self.values.len()).then(|| WordBlock::Slots {
                 values: self.values[base..base + 64].try_into().unwrap(),
-                isnull: self.isnull[base..base + 64].try_into().unwrap(),
+                nulls: self.isnull[base..base + 64].try_into().unwrap(),
             })
         }
     }

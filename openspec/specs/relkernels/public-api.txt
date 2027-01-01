@@ -226,18 +226,18 @@ pub enum relkernels::text::Chars
 pub relkernels::text::Chars::Bytes
 pub relkernels::text::Chars::Utf8
 pub enum relkernels::text::Length
-pub relkernels::text::Length::BpcharChars
 pub relkernels::text::Length::Chars
 pub relkernels::text::Length::Octets
+pub relkernels::text::Length::TrimmedChars
 pub enum relkernels::text::Piece
-pub relkernels::text::Piece::Btrim
 pub relkernels::text::Piece::Left(i32)
-pub relkernels::text::Piece::Ltrim
 pub relkernels::text::Piece::Right(i32)
-pub relkernels::text::Piece::Rtrim
 pub relkernels::text::Piece::Substring
 pub relkernels::text::Piece::Substring::length: core::option::Option<i32>
 pub relkernels::text::Piece::Substring::start: i32
+pub relkernels::text::Piece::TrimBoth
+pub relkernels::text::Piece::TrimEnd
+pub relkernels::text::Piece::TrimStart
 impl relkernels::text::Piece
 pub fn relkernels::text::Piece::bounds(self, string: &[u8], chars: relkernels::text::Chars) -> anyhow::Result<(usize, usize), relkernels::text::TextError>
 pub enum relkernels::text::Text<'a>
@@ -274,12 +274,12 @@ pub fn relkernels::text::sort_word(string: &[u8]) -> i64
 pub fn relkernels::text::sort_words(source: &impl relkernels::text::Strings, rows: relhash::row_mask::RowMaskView<'_>, words: &mut [core::mem::maybe_uninit::MaybeUninit<i64>], non_nulls: &mut relhash::row_mask::RowMask<'_>, rest: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
 pub fn relkernels::text::starts_with(source: &impl relkernels::text::Strings, prefix: &[u8], rows: &mut relhash::row_mask::RowMask<'_>, rest: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
 pub enum relkernels::WordBlock<'a, T>
-pub relkernels::WordBlock::Datum
-pub relkernels::WordBlock::Datum::isnull: &'a [bool; 64]
-pub relkernels::WordBlock::Datum::values: &'a [u64; 64]
 pub relkernels::WordBlock::Dense
 pub relkernels::WordBlock::Dense::non_nulls: u64
 pub relkernels::WordBlock::Dense::values: &'a [T; 64]
+pub relkernels::WordBlock::Slots
+pub relkernels::WordBlock::Slots::nulls: &'a [bool; 64]
+pub relkernels::WordBlock::Slots::values: &'a [u64; 64]
 pub struct relkernels::ColumnView<'a, T>
 impl<'a, T> relkernels::ColumnView<'a, T>
 pub fn relkernels::ColumnView<'a, T>::get(&self, row: usize) -> anyhow::Result<core::option::Option<&T>>

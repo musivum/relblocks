@@ -94,7 +94,7 @@ pub trait ColumnReader {
 /// Bulk kernels read it directly instead of through [`WordValues`]. Rows are
 /// `base..base + 64` of the word; a NULL row's value is initialized but
 /// meaningless and must not be interpreted. The value type `T` says how a
-/// value is read: a block of words keeps `T` in the low bits of each `u64`,
+/// value is read: a block of slots keeps `T` in the low bits of each `u64`,
 /// and what the other bits hold does not matter.
 #[derive(Debug, Clone, Copy)]
 pub enum WordBlock<'a, T> {
@@ -105,13 +105,13 @@ pub enum WordBlock<'a, T> {
         /// Bit `i` set means row `i` is non-NULL.
         non_nulls: u64,
     },
-    /// A word of 8 bytes and a NULL flag per row, whatever the type: the
+    /// A slot of 8 bytes and a NULL flag per row, whatever the type: the
     /// form of an engine that keeps the values of all types alike.
-    Datum {
-        /// The word of each row, the value in its low bits.
+    Slots {
+        /// The slot of each row, the value in its low bits.
         values: &'a [u64; 64],
         /// Whether each row is NULL.
-        isnull: &'a [bool; 64],
+        nulls: &'a [bool; 64],
     },
 }
 

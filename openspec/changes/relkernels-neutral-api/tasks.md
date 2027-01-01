@@ -28,7 +28,7 @@ pattern matches, as the design says.
 - [x] 2.2 The module `int16`, with its file and its tests' file, the
       variants of `ArithmeticError`, and the texts of the errors in
       `crates/relkernels/tests/source.rs`
-- [ ] 2.3 The variants of `Length` and `Piece`, and `WordBlock::Slots`
+- [x] 2.3 The variants of `Length` and `Piece`, and `WordBlock::Slots`
       with `nulls`
 - [ ] 2.4 One path for each shared item: `ops` and the new module
       `hash`, with `fmix32` and the shared private constant of a NULL
