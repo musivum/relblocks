@@ -4,6 +4,22 @@ What each version of the crate changes, and what a user must do to
 move to it. Versions follow SemVer: before 1.0 a change that breaks
 users raises the second number, and any other change the third.
 
+## 0.1.1
+
+### Added
+
+- `TableMut::scan_piece`, a walk over the records that reads at most one
+  chunk a call, so that a caller can do other work between two calls
+  however many chunks the table has.
+
+### Changed
+
+- The crate's page says what goes into a table: keys of 8 bytes, with a
+  bit for NULL, their hashes, and payloads of any bytes.
+- The documentation says more exactly when a `Pass` and a `Cursor` are
+  checked, and what a failed call of `TableMut::clear_key_piece` may
+  have cleared already. The calls do what they did.
+
 ## 0.1.0
 
 The first version on crates.io.
