@@ -21,7 +21,8 @@ in pieces are past that forecast too.
   where they share nothing but the crate's masks of rows, its errors and
   its prefetch, before the next change of either adds to it. Weigh with
   it whether each walk of a table needs both a call that runs to the end
-  and one in pieces.
+  and one in pieces, and whether `TableMut::each_payload`, which no
+  known host calls, stays public.
 - **Why:** The rules of contracts: a change that touches a part its
   forecast did not name opens an entry for simplifying that part,
   naming the boundary it crossed.
@@ -63,8 +64,11 @@ What the crate `relkernels` lacks for Tarantool.
   leaves the manifest in a commit of its own. `source::map_rows` is
   public and returns an `anyhow` error; with an error of the crate it
   needs two types, the function's and the call's, since functions of a
-  host return errors of their own. The contract's rule that a change
-  costs a host nothing holds for each.
+  host return errors of their own. That break changes the signatures of
+  the functions anyway, so two other changes of the API are weighed with
+  it, which the crate's design refuses for now: one way to pass a mask
+  of rows, and one module for `i32` and `i64`. The contract's rule that
+  a change costs a host nothing holds for each.
 - **Depends on:** the prototype in Tarantool, outside this repository.
 - **Capabilities:** relkernels
 - **Size:** small each; the error is the largest.
