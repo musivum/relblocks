@@ -25,7 +25,7 @@ pattern matches, as the design says.
 
 - [x] 2.1 The casts and the conversions of decimals, as the design's
       list names them
-- [ ] 2.2 The module `int16`, with its file and its tests' file, the
+- [x] 2.2 The module `int16`, with its file and its tests' file, the
       variants of `ArithmeticError`, and the texts of the errors in
       `crates/relkernels/tests/source.rs`
 - [ ] 2.3 The variants of `Length` and `Piece`, and `WordBlock::Slots`

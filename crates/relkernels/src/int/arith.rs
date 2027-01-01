@@ -3,7 +3,7 @@
 //! and rows and the loop over whole words, whose operation is the width's
 //! ([`IntLane::arith_block`]). The semantics are the widths' ([`crate::int32`]
 //! and [`crate::int64`] arithmetic); the range of a result, the width's own
-//! or i16's ([`crate::smallint`]), is a type parameter ([`Range`]),
+//! or i16's ([`crate::int16`]), is a type parameter ([`Range`]),
 //! checked in every row-by-row step, so the first failing row gives its
 //! error.
 

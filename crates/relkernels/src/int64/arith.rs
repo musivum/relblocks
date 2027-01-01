@@ -37,14 +37,14 @@ use crate::ops::ArithOp;
 ///
 /// Different row counts fail before any mutation. A selected row without a
 /// result fails the whole call, with the outputs unspecified: past the range
-/// of i64, `i64::MIN / -1` too, with [`ArithmeticError::BigintOutOfRange`],
+/// of i64, `i64::MIN / -1` too, with [`ArithmeticError::I64OutOfRange`],
 /// and by a zero divisor with [`ArithmeticError::DivisionByZero`], which
 /// `downcast_ref::<ArithmeticError>()` finds in the returned error. Rows
 /// with a NULL operand and rows outside the selection never fail. A reader
 /// error (an unprepared selected row) fails the call with the outputs
 /// unspecified. Empty selections are valid.
 ///
-/// [`ArithmeticError::BigintOutOfRange`]: crate::ops::ArithmeticError::BigintOutOfRange
+/// [`ArithmeticError::I64OutOfRange`]: crate::ops::ArithmeticError::I64OutOfRange
 /// [`ArithmeticError::DivisionByZero`]: crate::ops::ArithmeticError::DivisionByZero
 pub fn arith_scalar<C: ColumnReader<Value = i64>>(
     op: ArithOp,

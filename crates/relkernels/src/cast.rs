@@ -128,7 +128,7 @@ fn word_rows<C: ColumnReader<Value = i32>>(
 /// # Errors
 ///
 /// Different row counts fail before any mutation. A reader error and
-/// [`ArithmeticError::IntegerOutOfRange`] fail the call with the outputs
+/// [`ArithmeticError::I32OutOfRange`] fail the call with the outputs
 /// unspecified. Empty selections are valid.
 ///
 /// ```
@@ -172,7 +172,7 @@ pub fn i64_to_i32<C: ColumnReader<Value = i64>>(
             for (row, value) in column.word_values(index, selected)? {
                 let narrow = match value {
                     Some(value) => {
-                        i32::try_from(value).map_err(|_| ArithmeticError::IntegerOutOfRange)?
+                        i32::try_from(value).map_err(|_| ArithmeticError::I32OutOfRange)?
                     }
                     None => 0,
                 };

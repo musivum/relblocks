@@ -89,6 +89,24 @@ pub fn relkernels::decimal::sum(source: &impl relkernels::decimal::Source, rows:
 pub fn relkernels::decimal::sum_terms(terms: &impl relkernels::decimal::Terms, rows: relhash::row_mask::RowMaskView<'_>, total: &mut relkernels::decimal::Sum, rest: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
 pub fn relkernels::decimal::to_i32(source: &impl relkernels::decimal::Source, rows: relhash::row_mask::RowMaskView<'_>, values: &mut [core::mem::maybe_uninit::MaybeUninit<i32>], non_nulls: &mut relhash::row_mask::RowMask<'_>, rest: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
 pub fn relkernels::decimal::to_i64(source: &impl relkernels::decimal::Source, rows: relhash::row_mask::RowMaskView<'_>, values: &mut [core::mem::maybe_uninit::MaybeUninit<i64>], non_nulls: &mut relhash::row_mask::RowMask<'_>, rest: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
+pub mod relkernels::int16
+pub enum relkernels::int16::ArithOp
+pub relkernels::int16::ArithOp::Add
+pub relkernels::int16::ArithOp::Div
+pub relkernels::int16::ArithOp::Mod
+pub relkernels::int16::ArithOp::Mul
+pub relkernels::int16::ArithOp::Sub
+pub enum relkernels::int16::ArithmeticError
+pub relkernels::int16::ArithmeticError::DivisionByZero
+pub relkernels::int16::ArithmeticError::I16OutOfRange
+pub relkernels::int16::ArithmeticError::I32OutOfRange
+pub relkernels::int16::ArithmeticError::I64OutOfRange
+impl core::error::Error for relkernels::ops::ArithmeticError
+impl core::fmt::Display for relkernels::ops::ArithmeticError
+pub fn relkernels::ops::ArithmeticError::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn relkernels::int16::arith_columns<L, R>(op: relkernels::ops::ArithOp, left: &L, right: &R, rows: &relhash::row_mask::RowMaskView<'_>, values: &mut [core::mem::maybe_uninit::MaybeUninit<i32>], non_nulls: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()> where L: relkernels::ColumnReader<Value = i32>, R: relkernels::ColumnReader<Value = i32>
+pub fn relkernels::int16::arith_scalar<C: relkernels::ColumnReader<Value = i32>>(op: relkernels::ops::ArithOp, column: &C, scalar: i32, rows: &relhash::row_mask::RowMaskView<'_>, values: &mut [core::mem::maybe_uninit::MaybeUninit<i32>], non_nulls: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
+pub fn relkernels::int16::arith_scalar_left<C: relkernels::ColumnReader<Value = i32>>(op: relkernels::ops::ArithOp, scalar: i32, column: &C, rows: &relhash::row_mask::RowMaskView<'_>, values: &mut [core::mem::maybe_uninit::MaybeUninit<i32>], non_nulls: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
 pub mod relkernels::int32
 pub enum relkernels::int32::ArithOp
 pub relkernels::int32::ArithOp::Add
@@ -97,10 +115,10 @@ pub relkernels::int32::ArithOp::Mod
 pub relkernels::int32::ArithOp::Mul
 pub relkernels::int32::ArithOp::Sub
 pub enum relkernels::int32::ArithmeticError
-pub relkernels::int32::ArithmeticError::BigintOutOfRange
 pub relkernels::int32::ArithmeticError::DivisionByZero
-pub relkernels::int32::ArithmeticError::IntegerOutOfRange
-pub relkernels::int32::ArithmeticError::SmallintOutOfRange
+pub relkernels::int32::ArithmeticError::I16OutOfRange
+pub relkernels::int32::ArithmeticError::I32OutOfRange
+pub relkernels::int32::ArithmeticError::I64OutOfRange
 impl core::error::Error for relkernels::ops::ArithmeticError
 impl core::fmt::Display for relkernels::ops::ArithmeticError
 pub fn relkernels::ops::ArithmeticError::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -134,10 +152,10 @@ pub relkernels::int64::ArithOp::Mod
 pub relkernels::int64::ArithOp::Mul
 pub relkernels::int64::ArithOp::Sub
 pub enum relkernels::int64::ArithmeticError
-pub relkernels::int64::ArithmeticError::BigintOutOfRange
 pub relkernels::int64::ArithmeticError::DivisionByZero
-pub relkernels::int64::ArithmeticError::IntegerOutOfRange
-pub relkernels::int64::ArithmeticError::SmallintOutOfRange
+pub relkernels::int64::ArithmeticError::I16OutOfRange
+pub relkernels::int64::ArithmeticError::I32OutOfRange
+pub relkernels::int64::ArithmeticError::I64OutOfRange
 impl core::error::Error for relkernels::ops::ArithmeticError
 impl core::fmt::Display for relkernels::ops::ArithmeticError
 pub fn relkernels::ops::ArithmeticError::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -171,10 +189,10 @@ pub relkernels::ops::ArithOp::Mod
 pub relkernels::ops::ArithOp::Mul
 pub relkernels::ops::ArithOp::Sub
 pub enum relkernels::ops::ArithmeticError
-pub relkernels::ops::ArithmeticError::BigintOutOfRange
 pub relkernels::ops::ArithmeticError::DivisionByZero
-pub relkernels::ops::ArithmeticError::IntegerOutOfRange
-pub relkernels::ops::ArithmeticError::SmallintOutOfRange
+pub relkernels::ops::ArithmeticError::I16OutOfRange
+pub relkernels::ops::ArithmeticError::I32OutOfRange
+pub relkernels::ops::ArithmeticError::I64OutOfRange
 impl core::error::Error for relkernels::ops::ArithmeticError
 impl core::fmt::Display for relkernels::ops::ArithmeticError
 pub fn relkernels::ops::ArithmeticError::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -194,24 +212,6 @@ pub trait relkernels::set::SetValue: core::marker::Copy + core::cmp::Ord
 impl relkernels::set::SetValue for i32
 impl relkernels::set::SetValue for i64
 pub fn relkernels::set::in_set<T, C>(set: &relkernels::set::KeySet<'_, T>, column: &C, rows: relhash::row_mask::RowMaskView<'_>, found: &mut relhash::row_mask::RowMask<'_>, present: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()> where T: relkernels::set::SetValue, C: relkernels::ColumnReader<Value = T>
-pub mod relkernels::smallint
-pub enum relkernels::smallint::ArithOp
-pub relkernels::smallint::ArithOp::Add
-pub relkernels::smallint::ArithOp::Div
-pub relkernels::smallint::ArithOp::Mod
-pub relkernels::smallint::ArithOp::Mul
-pub relkernels::smallint::ArithOp::Sub
-pub enum relkernels::smallint::ArithmeticError
-pub relkernels::smallint::ArithmeticError::BigintOutOfRange
-pub relkernels::smallint::ArithmeticError::DivisionByZero
-pub relkernels::smallint::ArithmeticError::IntegerOutOfRange
-pub relkernels::smallint::ArithmeticError::SmallintOutOfRange
-impl core::error::Error for relkernels::ops::ArithmeticError
-impl core::fmt::Display for relkernels::ops::ArithmeticError
-pub fn relkernels::ops::ArithmeticError::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub fn relkernels::smallint::arith_columns<L, R>(op: relkernels::ops::ArithOp, left: &L, right: &R, rows: &relhash::row_mask::RowMaskView<'_>, values: &mut [core::mem::maybe_uninit::MaybeUninit<i32>], non_nulls: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()> where L: relkernels::ColumnReader<Value = i32>, R: relkernels::ColumnReader<Value = i32>
-pub fn relkernels::smallint::arith_scalar<C: relkernels::ColumnReader<Value = i32>>(op: relkernels::ops::ArithOp, column: &C, scalar: i32, rows: &relhash::row_mask::RowMaskView<'_>, values: &mut [core::mem::maybe_uninit::MaybeUninit<i32>], non_nulls: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
-pub fn relkernels::smallint::arith_scalar_left<C: relkernels::ColumnReader<Value = i32>>(op: relkernels::ops::ArithOp, scalar: i32, column: &C, rows: &relhash::row_mask::RowMaskView<'_>, values: &mut [core::mem::maybe_uninit::MaybeUninit<i32>], non_nulls: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
 pub mod relkernels::source
 pub struct relkernels::source::Unary
 impl relkernels::source::Source<()> for relkernels::source::Unary

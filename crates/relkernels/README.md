@@ -42,7 +42,7 @@ its own types is kept as which:
 - **`i64`**: the same (`int64`), but for the sum, which may pass an
   `i64`: `decimal::sum_terms` adds integers exactly, in an `i128`.
 - **Integers of 16 bits**, sign-extended into an `i32`: arithmetic whose
-  result is checked to fit 16 bits (`smallint`). The rest is that of
+  result is checked to fit 16 bits (`int16`). The rest is that of
   `i32`.
 - **Decimals**: an `i64` of at most 18 digits and a scale, how many
   digits come after the point, at most 36 (`decimal`): comparison, `+`,
@@ -70,10 +70,9 @@ or a `u32` goes as a wider signed integer, and there is no kernel for a
 know a calendar: for these `source::map_rows` runs the caller's own
 function of one row, of one argument or two, over a batch.
 
-Some names in the crate are those of PostgreSQL's types: `int4` is
-`i32`, `int8` and `bigint` are `i64`, `smallint` is an integer of 16
-bits, `bpchar` is `char(n)`, a string whose trailing spaces do not
-count, and `Datum` is a word of 8 bytes that holds a value.
+Some names in the crate are those of PostgreSQL's types: `bpchar` is
+`char(n)`, a string whose trailing spaces do not count, and `Datum` is a
+word of 8 bytes that holds a value.
 
 The vector code reads a column's integers from memory in one of two
 forms, 64 rows at a time (`WordBlock`):

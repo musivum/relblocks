@@ -37,14 +37,14 @@ use crate::ops::ArithOp;
 ///
 /// Different row counts fail before any mutation. A selected row without a
 /// result fails the whole call, with the outputs unspecified: past the range
-/// of i32, `i32::MIN / -1` too, with [`ArithmeticError::IntegerOutOfRange`],
+/// of i32, `i32::MIN / -1` too, with [`ArithmeticError::I32OutOfRange`],
 /// and by a zero divisor with [`ArithmeticError::DivisionByZero`], which
 /// `downcast_ref::<ArithmeticError>()` finds in the returned error. Rows
 /// with a NULL operand and rows outside the selection never fail. A reader
 /// error (an unprepared selected row) fails the call with the outputs
 /// unspecified. Empty selections are valid.
 ///
-/// [`ArithmeticError::IntegerOutOfRange`]: crate::ops::ArithmeticError::IntegerOutOfRange
+/// [`ArithmeticError::I32OutOfRange`]: crate::ops::ArithmeticError::I32OutOfRange
 /// [`ArithmeticError::DivisionByZero`]: crate::ops::ArithmeticError::DivisionByZero
 ///
 /// ```

@@ -233,7 +233,7 @@ fn narrowing_matches_the_model() {
                 assert!(!fits, "{error}");
                 assert_eq!(
                     error.downcast_ref::<ArithmeticError>().copied(),
-                    Some(ArithmeticError::IntegerOutOfRange)
+                    Some(ArithmeticError::I32OutOfRange)
                 );
             }
         }
@@ -279,7 +279,7 @@ fn narrowing_fails_on_a_selected_value_past_the_int4_range() -> Result<()> {
         let error = narrow(&values, &[false; 3], &[true; 3]).unwrap_err();
         assert_eq!(
             error.downcast_ref::<ArithmeticError>().copied(),
-            Some(ArithmeticError::IntegerOutOfRange),
+            Some(ArithmeticError::I32OutOfRange),
             "{past}"
         );
     }

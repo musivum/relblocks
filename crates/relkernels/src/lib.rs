@@ -8,7 +8,7 @@
 //!   NULL, is one ready for use.
 //! - [`int32`] filters, compares, computes, adds up and hashes `i32`
 //!   values, and finds the least and the greatest; [`int64`] does the same
-//!   for `i64`, but for the sum, and [`smallint`] computes with values of
+//!   for `i64`, but for the sum, and [`int16`] computes with values of
 //!   16 bits kept as `i32`. They share the operations and the errors of
 //!   [`ops`].
 //! - [`count::count`] counts the rows that are not NULL, of any type,
@@ -85,13 +85,13 @@ mod column;
 pub mod count;
 pub mod decimal;
 mod int;
+pub mod int16;
 pub mod int32;
 pub mod int64;
 pub mod ops;
 mod reader;
 pub mod set;
 mod simd;
-pub mod smallint;
 pub mod source;
 pub mod text;
 

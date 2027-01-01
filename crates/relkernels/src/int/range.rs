@@ -2,8 +2,8 @@
 //! type's own, which the width's operations check. An i16 lives in an
 //! i32 lane, sign-extended, so its arithmetic is the i32 one, and its
 //! result must also fall within -32768 to 32767: past it the call fails
-//! with an error of its own ("smallint out of range"). The range is
-//! a type parameter of the driver, so that the i32 and i64 code, whose
+//! with an error of its own ("i16 out of range"). The range is a type
+//! parameter of the driver, so that the i32 and i64 code, whose
 //! range checks nothing, stays the code it was.
 
 use crate::ops::ArithmeticError;
@@ -41,7 +41,7 @@ impl Range<i32> for Smallint {
         if i16::try_from(value).is_ok() {
             Ok(value)
         } else {
-            Err(ArithmeticError::SmallintOutOfRange)
+            Err(ArithmeticError::I16OutOfRange)
         }
     }
 }

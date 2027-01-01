@@ -18,6 +18,18 @@ the text of an error.
   - `cast::int8_to_int4` is `cast::i64_to_i32`;
   - `decimal::to_int4` is `decimal::to_i32`;
   - `decimal::to_int8` is `decimal::to_i64`.
+- The module `smallint` is `int16`.
+- The variants of `ArithmeticError`, and their texts:
+  - `IntegerOutOfRange` is `I32OutOfRange`, and its text, which was
+    "integer out of range", is "i32 out of range";
+  - `BigintOutOfRange` is `I64OutOfRange`, its text "i64 out of range"
+    in the place of "bigint out of range";
+  - `SmallintOutOfRange` is `I16OutOfRange`, its text "i16 out of range"
+    in the place of "smallint out of range".
+
+  A caller that showed these texts to its users now words the error
+  itself, by the variant. The documentation of `TextError` no longer
+  promises PostgreSQL's text either, though that text is as it was.
 
 ## 0.1.0
 

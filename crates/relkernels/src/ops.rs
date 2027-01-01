@@ -41,28 +41,28 @@ pub enum ArithOp {
     Mod,
 }
 
-/// A result that integer arithmetic does not have. Its text is the one
-/// PostgreSQL gives, whose names of types `integer`, `bigint` and
-/// `smallint` are integers of 32, 64 and 16 bits.
+/// A result that integer arithmetic does not have. Its text names the type
+/// of the result as Rust does; a caller whose users know the types by
+/// other names words the error by its variant.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ArithmeticError {
     /// An `i32` result does not fit.
-    IntegerOutOfRange,
+    I32OutOfRange,
     /// An `i64` result does not fit.
-    BigintOutOfRange,
+    I64OutOfRange,
     /// A zero divisor.
     DivisionByZero,
     /// An `i16` result does not fit. Last, so that the
     /// earlier variants keep their values in the code that returns them.
-    SmallintOutOfRange,
+    I16OutOfRange,
 }
 
 impl fmt::Display for ArithmeticError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::IntegerOutOfRange => "integer out of range",
-            Self::BigintOutOfRange => "bigint out of range",
-            Self::SmallintOutOfRange => "smallint out of range",
+            Self::I32OutOfRange => "i32 out of range",
+            Self::I64OutOfRange => "i64 out of range",
+            Self::I16OutOfRange => "i16 out of range",
             Self::DivisionByZero => "division by zero",
         })
     }
