@@ -24,8 +24,8 @@ at once, where a column's storage allows it.
   an error and the parsing or the copy of a LIKE pattern may allocate.
 
 Where SQL engines differ, such as in the rounding of a decimal or in the
-trailing spaces of `char(n)`, the results are PostgreSQL's, and the text
-of the function says so.
+bounds of a substring, the results are PostgreSQL's, and the text of the
+function says so.
 
 It is a part for an executor that runs a query over batches of rows. It
 depends on no database; the masks of rows are those of [relhash], its

@@ -413,10 +413,7 @@ fn sum_adds_every_decimal_and_leaves_the_rest() {
 
 fn sum_adds(column: &Column, selected: &[u64]) {
     let nrows = column.0.len();
-    let terms = ArgTerms {
-        column,
-        bulk: false,
-    };
+    let terms = SourceTerms(column);
     let mut total = Sum::default();
     let mut rest = words(nrows, |_| true);
     // Two calls over halves of the selection, as batches come.
@@ -492,6 +489,20 @@ fn sum_adds(column: &Column, selected: &[u64]) {
         )
         .is_err()
     );
+}
+
+/// A source's arguments as terms, as the changelog gives it to a caller
+/// whose column is a [`Source`] alone: it hands no word over in bulk.
+struct SourceTerms<'s, S>(&'s S);
+
+impl<S: Source> Terms for SourceTerms<'_, S> {
+    fn term(&self, row: usize) -> Term {
+        match self.0.get(row) {
+            Arg::Null => Term::Null,
+            Arg::Decimal(decimal) => Term::Decimal(decimal),
+            _ => Term::Other,
+        }
+    }
 }
 
 /// A column's arguments as terms (a value not a decimal is one the

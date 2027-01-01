@@ -41,9 +41,9 @@ pub enum ArithOp {
     Mod,
 }
 
-/// A result that integer arithmetic does not have. Its text names the type
-/// of the result as Rust does; a caller whose users know the types by
-/// other names words the error by its variant.
+/// A result that integer arithmetic does not have. The text of a result out
+/// of range names its type as Rust does; a caller whose users know the
+/// types by other names words the error by its variant.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ArithmeticError {
     /// An `i32` result does not fit.
