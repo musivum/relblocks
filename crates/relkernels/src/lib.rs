@@ -10,7 +10,7 @@
 //!   values, and finds the least and the greatest; [`int64`] does the same
 //!   for `i64`, but for the sum, and [`int16`] computes with values of
 //!   16 bits kept as `i32`. They share the operations and the errors of
-//!   [`ops`].
+//!   [`ops`], and the key hashes what is in [`hash`].
 //! - [`count::count`] counts the rows that are not NULL, of any type,
 //!   [`cast`] turns `i32` into `i64` and back, and [`set`] answers
 //!   `x IN (…)` for integer constants.
@@ -84,6 +84,7 @@ pub mod cast;
 mod column;
 pub mod count;
 pub mod decimal;
+pub mod hash;
 mod int;
 pub mod int16;
 pub mod int32;

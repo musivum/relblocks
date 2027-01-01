@@ -13,6 +13,7 @@
 use std::cmp::Ordering;
 use std::mem::MaybeUninit;
 
+use crate::ops::CompareOp;
 use crate::{RowMask, RowMaskView, check_rows, ones};
 use anyhow::{Result, ensure};
 
@@ -232,9 +233,6 @@ pub trait Source {
     /// rows, each at most once a call for each argument the source is.
     fn get(&self, row: usize) -> Arg;
 }
-
-/// The comparison of [`filter`], the one the integer kernels take.
-pub use crate::ops::CompareOp;
 
 /// The orders that satisfy a comparison, bit `order + 1` for each of Less,
 /// Equal and Greater.

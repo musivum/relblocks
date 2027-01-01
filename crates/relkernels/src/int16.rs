@@ -6,7 +6,7 @@
 //!
 //! No operation of two 16-bit integers overflows an `i32`: these are the
 //! kernels of [`crate::int32`] with a check of the range. A result past it
-//! fails with [`ArithmeticError::I16OutOfRange`], as in PostgreSQL; other
+//! fails with [`I16OutOfRange`], as in PostgreSQL; other
 //! engines may widen the result instead. The check is part of each row's
 //! step and of each whole word's vector code, so the call fails with the
 //! error of the first row that fails in row order, a range error or a
@@ -15,6 +15,8 @@
 //! the `i32` sum cannot overflow, and the check refuses an `x` past 16
 //! bits. Any other operand past them is a misuse, whose result is
 //! unspecified.
+//!
+//! [`I16OutOfRange`]: crate::ops::ArithmeticError::I16OutOfRange
 
 use std::mem::MaybeUninit;
 
@@ -22,7 +24,7 @@ use crate::{ColumnReader, RowMask, RowMaskView};
 use anyhow::Result;
 
 use crate::int::Smallint;
-pub use crate::ops::{ArithOp, ArithmeticError};
+use crate::ops::ArithOp;
 
 /// `column op scalar` for the selected rows into `values` and `non_nulls`,
 /// a result of 16 bits, by the rules of [`crate::int32::arith_scalar`].
@@ -30,12 +32,14 @@ pub use crate::ops::{ArithOp, ArithmeticError};
 /// # Errors
 ///
 /// As [`crate::int32::arith_scalar`], and
-/// [`ArithmeticError::I16OutOfRange`] for a result past the range.
+/// [`I16OutOfRange`](crate::ops::ArithmeticError::I16OutOfRange) for a
+/// result past the range.
 ///
 /// ```
 /// use std::mem::MaybeUninit;
 /// use relkernels::{ColumnView, RowMask, RowMaskView};
-/// use relkernels::int16::{ArithOp, ArithmeticError, arith_scalar};
+/// use relkernels::int16::arith_scalar;
+/// use relkernels::ops::{ArithOp, ArithmeticError};
 ///
 /// let values = [32000, -5, 7];
 /// let column = ColumnView::try_new(&values, None)?;

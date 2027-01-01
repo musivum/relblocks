@@ -7,9 +7,9 @@ use std::mem::MaybeUninit;
 use crate::{WordBlock, ones};
 use anyhow::{Result, ensure};
 
-use super::{CompareOp, Divisor, Side};
+use super::{Divisor, Side};
 use crate::int::{Evaluate, IntLane, Range};
-use crate::ops::{ArithOp, ArithmeticError};
+use crate::ops::{ArithOp, ArithmeticError, CompareOp};
 use crate::simd::{Simd, Vectors};
 
 impl IntLane for i32 {

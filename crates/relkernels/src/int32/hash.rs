@@ -10,52 +10,17 @@
 //! under rejection). Single-row words, the tail and refused words go row by
 //! row; every other call reads every word row by row.
 
+use crate::hash::NullKeys;
 use crate::{ColumnReader, RowMask, RowMaskView};
 use anyhow::Result;
-
-/// What a NULL key hashes as under [`NullKeys::Group`], before finalizing.
-pub(crate) const NULL_KEY: u32 = 0x9e37_79b9;
-
-/// What a NULL key does to its row.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum NullKeys {
-    /// The row leaves the valid mask: a NULL key matches nothing in a join.
-    Reject,
-    /// The row stays and NULL hashes as the key -1640531527, from which the
-    /// caller tells it: NULLs form one group.
-    Group,
-}
-
-/// MurmurHash3's 32-bit finalizer, PostgreSQL's `murmurhash32`: a
-/// bijection on `u32` with full avalanche.
-#[inline]
-pub fn murmurhash32(mut h: u32) -> u32 {
-    h ^= h >> 16;
-    h = h.wrapping_mul(0x85eb_ca6b);
-    h ^= h >> 13;
-    h = h.wrapping_mul(0xc2b2_ae35);
-    h ^= h >> 16;
-    h
-}
-
-/// Fold the hash `b` of a further key into `a`: `a ^ (b + 0x9e3779b9 +
-/// (a << 6) + (a >> 2))`, wrapping, PostgreSQL's `hash_combine`; invertible
-/// in `b` for a fixed `a`.
-#[inline]
-pub fn hash_combine(a: u32, b: u32) -> u32 {
-    a ^ b
-        .wrapping_add(0x9e37_79b9)
-        .wrapping_add(a << 6)
-        .wrapping_add(a >> 2)
-}
 
 /// Hash the first key: `hashes[row]` for the selected rows and `valid` as
 /// the selection narrowed by the NULL policy ([`NullKeys`]).
 ///
-/// The hash of a key is [`murmurhash32`] of its value read as `u32`, not a
-/// database's own hash of its type, such as PostgreSQL's `hashint4`.
-/// [`hash_next`] adds each further
-/// key, in their order, by [`hash_combine`]. The first is a bijection and the
+/// The hash of a key is [`fmix32`](crate::hash::fmix32) of its value read
+/// as `u32`, not a database's own hash of its type, such as PostgreSQL's
+/// `hashint4`. [`hash_next`] adds each further key, in their order, by
+/// [`hash_combine`](crate::hash::hash_combine). The first is a bijection and the
 /// second invertible in its second argument, so for i32 keys without NULL
 /// equal hashes of rows whose keys are equal but for the last prove the last
 /// equal too, and a caller need not compare it. A NULL that stays
@@ -73,7 +38,8 @@ pub fn hash_combine(a: u32, b: u32) -> u32 {
 ///
 /// ```
 /// use relkernels::{ColumnView, RowMask, RowMaskView};
-/// use relkernels::int32::{NullKeys, hash, hash_next, murmurhash32, hash_combine};
+/// use relkernels::hash::{NullKeys, fmix32, hash_combine};
+/// use relkernels::int32::{hash, hash_next};
 ///
 /// let keys = [10, 20, 30];
 /// let column = ColumnView::try_new(&keys, Some(RowMaskView::try_new(3, &[0b101])?))?;
@@ -83,9 +49,9 @@ pub fn hash_combine(a: u32, b: u32) -> u32 {
 /// let mut valid = RowMask::try_new(3, &mut words)?;
 /// hash(&column, &rows, NullKeys::Reject, &mut hashes, &mut valid)?;
 /// assert_eq!(valid.as_view().get_word(0), Some(0b101));
-/// assert_eq!(hashes[0], murmurhash32(10));
+/// assert_eq!(hashes[0], fmix32(10));
 /// hash_next(&column, NullKeys::Reject, &mut hashes, &mut valid)?;
-/// assert_eq!(hashes[2], hash_combine(murmurhash32(30), murmurhash32(30)));
+/// assert_eq!(hashes[2], hash_combine(fmix32(30), fmix32(30)));
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 pub fn hash<C: ColumnReader<Value = i32>>(

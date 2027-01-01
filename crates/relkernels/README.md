@@ -87,7 +87,8 @@ in columns of the caller's own form: an `Option` a row, `None` for NULL.
 
 ```rust
 use anyhow::{Context, Result};
-use relkernels::int32::{CompareOp, filter, sum};
+use relkernels::int32::{filter, sum};
+use relkernels::ops::CompareOp;
 use relkernels::{ColumnReader, RowMask, WordValues};
 
 struct Column(Vec<Option<i32>>);

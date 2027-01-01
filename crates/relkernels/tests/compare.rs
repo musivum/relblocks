@@ -9,16 +9,17 @@
 use anyhow::Result;
 use edgecases::{Int, edge, flags, integer, nrows, property, values, words};
 use proptest::prelude::*;
+use relkernels::ops::CompareOp;
 use relkernels::{ColumnReader, ColumnView, RowMask, RowMaskView};
 use relkernels::{int32, int64};
 
-const OPS: [int32::CompareOp; 6] = [
-    int32::CompareOp::Eq,
-    int32::CompareOp::Ne,
-    int32::CompareOp::Lt,
-    int32::CompareOp::Le,
-    int32::CompareOp::Gt,
-    int32::CompareOp::Ge,
+const OPS: [CompareOp; 6] = [
+    CompareOp::Eq,
+    CompareOp::Ne,
+    CompareOp::Lt,
+    CompareOp::Le,
+    CompareOp::Gt,
+    CompareOp::Ge,
 ];
 
 /// One integer width under test: its comparison of two columns and the
@@ -33,7 +34,7 @@ trait Width: Int + Ord {
         left: &L,
         right: &R,
         rows: &mut RowMask<'_>,
-        op: int32::CompareOp,
+        op: CompareOp,
     ) -> Result<()>;
 }
 
@@ -46,7 +47,7 @@ impl Width for i32 {
         left: &L,
         right: &R,
         rows: &mut RowMask<'_>,
-        op: int32::CompareOp,
+        op: CompareOp,
     ) -> Result<()> {
         int32::compare_columns(left, right, rows, op)
     }
@@ -61,20 +62,20 @@ impl Width for i64 {
         left: &L,
         right: &R,
         rows: &mut RowMask<'_>,
-        op: int32::CompareOp,
+        op: CompareOp,
     ) -> Result<()> {
         int64::compare_columns(left, right, rows, op)
     }
 }
 
-fn model<T: Ord + Copy>(op: int32::CompareOp, a: T, b: T) -> bool {
+fn model<T: Ord + Copy>(op: CompareOp, a: T, b: T) -> bool {
     match op {
-        int32::CompareOp::Eq => a == b,
-        int32::CompareOp::Ne => a != b,
-        int32::CompareOp::Lt => a < b,
-        int32::CompareOp::Le => a <= b,
-        int32::CompareOp::Gt => a > b,
-        int32::CompareOp::Ge => a >= b,
+        CompareOp::Eq => a == b,
+        CompareOp::Ne => a != b,
+        CompareOp::Lt => a < b,
+        CompareOp::Le => a <= b,
+        CompareOp::Gt => a > b,
+        CompareOp::Ge => a >= b,
     }
 }
 
@@ -200,7 +201,7 @@ fn row_counts_must_agree_before_any_change() -> Result<()> {
         &left,
         &right,
         &mut RowMask::try_new(3, &mut words)?,
-        int32::CompareOp::Eq,
+        CompareOp::Eq,
     )
     .unwrap_err();
     assert!(error.to_string().contains("row counts"), "{error}");

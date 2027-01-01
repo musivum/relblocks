@@ -126,7 +126,8 @@ fn folded<V: Vectors>(v: V, words: &[u64; 64]) -> impl Fn(usize) -> V::I32 + '_ 
 #[cfg(not(miri))]
 mod tests {
     use super::{combine_nulls64, combine64, hash_nulls64, hash64};
-    use crate::int64::{Side, fold, hash_combine, murmurhash32};
+    use crate::hash::{fmix32, hash_combine};
+    use crate::int64::{Side, fold};
     use crate::simd::{Simd, Token};
 
     fn keys() -> [i64; 64] {
@@ -152,7 +153,7 @@ mod tests {
         for side in [Side::Dense(&keys), Side::Datum(&words)] {
             let mut out = [0; 64];
             hash64(simd, side, &mut out);
-            assert_eq!(out, keys.map(|key| murmurhash32(fold(key))));
+            assert_eq!(out, keys.map(|key| fmix32(fold(key))));
             let mut grouped = [0; 64];
             hash_nulls64(simd, side, non_nulls, &mut grouped);
             let mut previous = [0x1234_5678; 64];
@@ -166,15 +167,15 @@ mod tests {
                 } else {
                     0x9e37_79b9
                 };
-                assert_eq!(grouped[lane], murmurhash32(key), "lane {lane}");
+                assert_eq!(grouped[lane], fmix32(key), "lane {lane}");
                 assert_eq!(
                     previous[lane],
-                    hash_combine(0x1234_5678, murmurhash32(fold(keys[lane]))),
+                    hash_combine(0x1234_5678, fmix32(fold(keys[lane]))),
                     "lane {lane}"
                 );
                 assert_eq!(
                     previous_nulls[lane],
-                    hash_combine(0x1234_5678, murmurhash32(key)),
+                    hash_combine(0x1234_5678, fmix32(key)),
                     "lane {lane}"
                 );
             }

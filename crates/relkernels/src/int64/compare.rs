@@ -3,7 +3,7 @@
 use crate::{ColumnReader, RowMask};
 use anyhow::Result;
 
-use super::CompareOp;
+use crate::ops::CompareOp;
 
 /// Keep the selected rows where both columns are non-NULL and
 /// `left op right`.

@@ -16,8 +16,8 @@ use std::mem::MaybeUninit;
 use anyhow::Result;
 use edgecases::{flags, nrows, property, words};
 use proptest::prelude::*;
-use relkernels::int16::{self, ArithOp, ArithmeticError};
-use relkernels::{ColumnReader, ColumnView, RowMask, RowMaskView};
+use relkernels::ops::{ArithOp, ArithmeticError};
+use relkernels::{ColumnReader, ColumnView, RowMask, RowMaskView, int16};
 
 const OPS: [ArithOp; 5] = [
     ArithOp::Add,

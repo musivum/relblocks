@@ -3,7 +3,7 @@
 use crate::{ColumnReader, RowMask};
 use anyhow::Result;
 
-use super::CompareOp;
+use crate::ops::CompareOp;
 
 /// Keep selected, non-NULL rows satisfying `column op scalar`.
 ///
@@ -28,7 +28,8 @@ use super::CompareOp;
 ///
 /// ```
 /// use relkernels::{ColumnView, RowMask, RowMaskView};
-/// use relkernels::int64::{CompareOp, filter};
+/// use relkernels::int64::filter;
+/// use relkernels::ops::CompareOp;
 ///
 /// let values = [10, 20, 30, 1 << 40];
 /// let non_nulls = RowMaskView::try_new(4, &[0b1101])?;

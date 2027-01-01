@@ -30,7 +30,7 @@ pattern matches, as the design says.
       `crates/relkernels/tests/source.rs`
 - [x] 2.3 The variants of `Length` and `Piece`, and `WordBlock::Slots`
       with `nulls`
-- [ ] 2.4 One path for each shared item: `ops` and the new module
+- [x] 2.4 One path for each shared item: `ops` and the new module
       `hash`, with `fmix32` and the shared private constant of a NULL
       key
 - [ ] 2.5 `decimal::sum` with its adapter goes, and the four functions
