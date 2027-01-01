@@ -1,9 +1,9 @@
 //! Strings over their bytes, by PostgreSQL's rules where engines differ:
-//! equality, also without trailing spaces, as a `char(n)` compares (the
-//! word `bpchar` in a name of this module says so),
-//! `starts_with`, LIKE of a pattern of literals and `%`, the lengths in
-//! characters and in bytes, and the bounds of a piece (`substring`, `left`,
-//! `right`, the trims of spaces), which the caller copies.
+//! equality, also without trailing spaces, as a `char(n)` compares
+//! ([`TrailingSpaces`]), `starts_with`, LIKE of a pattern of literals and
+//! `%`, the lengths in characters and in bytes, and the bounds of a piece
+//! (`substring`, `left`, `right`, the trims of spaces), which the caller
+//! copies.
 //!
 //! Characters are counted as the strings' encoding counts them: a byte each
 //! in a single-byte encoding, or UTF-8 by its lead bytes ([`Chars`]); other
@@ -354,22 +354,33 @@ fn compare_bpchar_constant(
     })
 }
 
-/// Equality (`equal`) or inequality of two strings by their bytes, with
-/// `bpchar` without their trailing spaces, as PostgreSQL compares `char(n)`.
-/// A collation that calls different bytes equal is the caller's.
+/// What the spaces at the end of a string, bytes 0x20, are to [`compare`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TrailingSpaces {
+    /// Bytes as any other: `a` and `a` with a space after it differ.
+    Compare,
+    /// Nothing: two strings that differ in them alone are equal, as two
+    /// of a `char(n)` in PostgreSQL.
+    Ignore,
+}
+
+/// Equality (`equal`) or inequality of two strings by their bytes, their
+/// trailing spaces compared or not (`spaces`). A collation that calls
+/// different bytes equal is the caller's.
 ///
 /// # Errors
 ///
 /// Masks of different row counts fail before any mutation.
 pub fn compare(
     equal: bool,
-    bpchar: bool,
+    spaces: TrailingSpaces,
     left: &impl Strings,
     right: &impl Strings,
     rows: &mut RowMask<'_>,
     rest: &mut RowMask<'_>,
 ) -> Result<()> {
-    if bpchar {
+    let ignore = spaces == TrailingSpaces::Ignore;
+    if ignore {
         if let Some(constant) = right.constant() {
             return compare_bpchar_constant(equal, left, constant, rows, rest);
         }
@@ -380,7 +391,7 @@ pub fn compare(
     filter_rows(rows, rest, |row| match (left.get(row), right.get(row)) {
         (Text::Null, _) | (_, Text::Null) => None,
         (Text::Bytes(a), Text::Bytes(b)) => Some(Some(
-            if bpchar {
+            if ignore {
                 a[..trimmed_len(a)] == b[..trimmed_len(b)]
             } else {
                 a == b

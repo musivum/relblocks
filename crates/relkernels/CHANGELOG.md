@@ -43,6 +43,9 @@ the text of an error.
     longer in `int32` and `int64`;
   - `murmurhash32` is `hash::fmix32`, the name its author gave it: it
     is the last step of MurmurHash3 and not that hash of 4 bytes.
+- `text::compare` takes `TrailingSpaces::Compare` or `Ignore` in the
+  place of its second `bool`, which was `bpchar`: `false` is `Compare`
+  and `true` is `Ignore`.
 
 ### Removed
 

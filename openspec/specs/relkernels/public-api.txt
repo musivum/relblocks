@@ -179,6 +179,9 @@ pub relkernels::text::TextError::NegativeSubstringLength
 impl core::error::Error for relkernels::text::TextError
 impl core::fmt::Display for relkernels::text::TextError
 pub fn relkernels::text::TextError::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum relkernels::text::TrailingSpaces
+pub relkernels::text::TrailingSpaces::Compare
+pub relkernels::text::TrailingSpaces::Ignore
 pub struct relkernels::text::Bounds<'a>
 pub relkernels::text::Bounds::lengths: &'a mut [core::mem::maybe_uninit::MaybeUninit<i32>]
 pub relkernels::text::Bounds::non_nulls: relhash::row_mask::RowMask<'a>
@@ -191,7 +194,7 @@ pub fn relkernels::text::Like<'p>::parse(pattern: &'p [u8]) -> core::option::Opt
 pub trait relkernels::text::Strings
 pub fn relkernels::text::Strings::constant(&self) -> core::option::Option<&[u8]>
 pub fn relkernels::text::Strings::get(&self, row: usize) -> relkernels::text::Text<'_>
-pub fn relkernels::text::compare(equal: bool, bpchar: bool, left: &impl relkernels::text::Strings, right: &impl relkernels::text::Strings, rows: &mut relhash::row_mask::RowMask<'_>, rest: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
+pub fn relkernels::text::compare(equal: bool, spaces: relkernels::text::TrailingSpaces, left: &impl relkernels::text::Strings, right: &impl relkernels::text::Strings, rows: &mut relhash::row_mask::RowMask<'_>, rest: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
 pub fn relkernels::text::lengths(length: relkernels::text::Length, chars: relkernels::text::Chars, source: &impl relkernels::text::Strings, rows: relhash::row_mask::RowMaskView<'_>, values: &mut [core::mem::maybe_uninit::MaybeUninit<i32>], non_nulls: &mut relhash::row_mask::RowMask<'_>, rest: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
 pub fn relkernels::text::like(source: &impl relkernels::text::Strings, pattern: &relkernels::text::Like<'_>, negate: bool, rows: &mut relhash::row_mask::RowMask<'_>, rest: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
 pub fn relkernels::text::order_by_word(a: &[u8], b: &[u8]) -> core::cmp::Ordering
