@@ -241,10 +241,11 @@ The runs: one without `--bench`; one for each program that it skips,
 made over the whole change but its version, since the tool refuses a
 version that Tessera's manifest does not take. The threshold: every loop
 has at most the instructions it had, and no function is left without its
-pair. The report shows eight loops of a function at most today; the same
-change of the tool makes it list every loop that is longer. A loop that
-is longer is explained with the runs of the counters, as the contract
-asks, or the commit that made it so is changed. Nothing is timed.
+pair. The report showed eight loops of a function at most; the same
+change of the tool makes it list all of them, and mark each function
+with a longer one. A loop that is longer is explained with the runs of
+the counters, as the contract asks, or the commit that made it so is
+changed. Nothing is timed.
 
 ## What we do not do
 
