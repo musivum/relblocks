@@ -431,9 +431,9 @@ pub fn like(
 pub enum Length {
     /// The characters of the string.
     Chars,
-    /// The characters without the trailing spaces, the length of a
-    /// `char(n)` in PostgreSQL.
-    BpcharChars,
+    /// The characters before the trailing spaces, bytes 0x20, which is the
+    /// length of a `char(n)` in PostgreSQL. Spaces at the start count.
+    TrimmedChars,
     /// The bytes.
     Octets,
 }
@@ -473,7 +473,7 @@ pub fn lengths(
                 Text::Bytes(string) => {
                     values[row].write(match length {
                         Length::Chars => char_count(string, chars) as i32,
-                        Length::BpcharChars => {
+                        Length::TrimmedChars => {
                             char_count(&string[..bpchar_len(string)], chars) as i32
                         }
                         Length::Octets => string.len() as i32,
@@ -504,12 +504,13 @@ pub enum Piece {
     Left(i32),
     /// `right(s, n)`: the last `n`, or all but the first `-n`.
     Right(i32),
-    /// `rtrim` of spaces.
-    Rtrim,
-    /// `ltrim` of spaces.
-    Ltrim,
-    /// `btrim` of spaces.
-    Btrim,
+    /// Without the spaces at the end, bytes 0x20 and no other white space:
+    /// `rtrim(s)`.
+    TrimEnd,
+    /// Without the spaces at the start, 0x20 alone too: `ltrim(s)`.
+    TrimStart,
+    /// Without the spaces at both ends, 0x20 alone too: `btrim(s)`.
+    TrimBoth,
 }
 
 impl Piece {
@@ -526,9 +527,9 @@ impl Piece {
     #[inline(always)]
     pub fn bounds(self, string: &[u8], chars: Chars) -> Result<(usize, usize), TextError> {
         let (skip, take) = match self {
-            Self::Rtrim => return Ok((0, bpchar_len(string))),
-            Self::Ltrim | Self::Btrim => {
-                let to = if self == Self::Btrim {
+            Self::TrimEnd => return Ok((0, bpchar_len(string))),
+            Self::TrimStart | Self::TrimBoth => {
+                let to = if self == Self::TrimBoth {
                     bpchar_len(string)
                 } else {
                     string.len()
@@ -838,10 +839,10 @@ mod tests {
             let (from, to) = piece.bounds(padded, Chars::Bytes).unwrap();
             &padded[from..to]
         };
-        assert_eq!(trim(Piece::Rtrim), b"  ab c");
-        assert_eq!(trim(Piece::Ltrim), b"ab c  ");
-        assert_eq!(trim(Piece::Btrim), b"ab c");
-        assert_eq!(Piece::Btrim.bounds(b"   ", Chars::Bytes), Ok((0, 0)));
+        assert_eq!(trim(Piece::TrimEnd), b"  ab c");
+        assert_eq!(trim(Piece::TrimStart), b"ab c  ");
+        assert_eq!(trim(Piece::TrimBoth), b"ab c");
+        assert_eq!(Piece::TrimBoth.bounds(b"   ", Chars::Bytes), Ok((0, 0)));
     }
 
     /// Strings about eight bytes long that share their starts, of the bytes

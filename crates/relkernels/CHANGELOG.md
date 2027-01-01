@@ -30,6 +30,12 @@ the text of an error.
   A caller that showed these texts to its users now words the error
   itself, by the variant. The documentation of `TextError` no longer
   promises PostgreSQL's text either, though that text is as it was.
+- `text::Length::BpcharChars` is `TrimmedChars`.
+- `text::Piece::Rtrim`, `Ltrim` and `Btrim` are `TrimEnd`, `TrimStart`
+  and `TrimBoth`. They cut spaces alone, the byte 0x20, where Rust's
+  functions of like names cut any white space.
+- `WordBlock::Datum { values, isnull }` is `WordBlock::Slots { values,
+  nulls }`.
 
 ## 0.1.0
 

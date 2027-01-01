@@ -5,8 +5,8 @@
 //! its NULL flags, integers and strings alike. A count of the NULLs too is
 //! [`RowMaskView::selected_count`]. When the first word of the selection is
 //! full, selects at least a dozen rows and the reader exposes its storage,
-//! the call counts whole words: the flags of [`WordBlock::Datum`] by vector code
-//! (NEON on AArch64, AVX2 on x86-64 where the processor has it), the
+//! the call counts whole words: the flags of [`WordBlock::Slots`] by vector
+//! code (NEON on AArch64, AVX2 on x86-64 where the processor has it), the
 //! non-NULL bits of a dense block with a population count; otherwise it
 //! reads through [`ColumnReader::try_fold_selected`].
 
@@ -104,6 +104,6 @@ fn count_bulk<C: ColumnReader>(simd: Simd, column: &C, rows: &RowMaskView<'_>) -
 fn block_count<T>(simd: Simd, block: WordBlock<'_, T>, selected: u64) -> usize {
     match block {
         WordBlock::Dense { non_nulls, .. } => simd.count_bits(selected & non_nulls),
-        WordBlock::Datum { isnull, .. } => crate::simd::count_datum(simd, isnull, selected),
+        WordBlock::Slots { nulls, .. } => crate::simd::count_datum(simd, nulls, selected),
     }
 }

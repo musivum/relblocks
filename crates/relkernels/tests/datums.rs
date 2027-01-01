@@ -8,7 +8,7 @@
 
 //! The kernels over a column that keeps a word of 64 bits
 //! and a NULL flag for each row, which the column hands over whole as
-//! [`WordBlock::Datum`]. Each kernel's answer from the whole words is
+//! [`WordBlock::Slots`]. Each kernel's answer from the whole words is
 //! compared with its answer from the same column read row by row, or
 //! with the answer worked out here. An i32 lives in the low 32 bits of
 //! its word, and the high bits hold garbage; a NULL row holds a value
@@ -114,9 +114,9 @@ impl<T: FromWord> ColumnReader for Datums<T> {
         if !self.whole || rows.end > self.words.len() {
             return None;
         }
-        Some(WordBlock::Datum {
+        Some(WordBlock::Slots {
             values: self.words[rows.clone()].try_into().ok()?,
-            isnull: self.isnull[rows].try_into().ok()?,
+            nulls: self.isnull[rows].try_into().ok()?,
         })
     }
 }

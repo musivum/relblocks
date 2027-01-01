@@ -196,7 +196,7 @@ fn block<T: IntLane, C: ColumnReader<Value = T>>(
 ) -> Option<(Side<'_, T>, u64)> {
     Some(match column.word_block(index)? {
         WordBlock::Dense { values, non_nulls } => (Side::Dense(values), non_nulls),
-        WordBlock::Datum { values, isnull } => (Side::Datum(values), set.non_null_bits(isnull)),
+        WordBlock::Slots { values, nulls } => (Side::Datum(values), set.non_null_bits(nulls)),
     })
 }
 

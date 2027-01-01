@@ -292,9 +292,9 @@ fn piece_reference(piece: Piece, string: &str) -> String {
         Piece::Left(n) => slice(0, count + i64::from(n)),
         Piece::Right(n) if n >= 0 => slice(count - i64::from(n), count),
         Piece::Right(n) => slice(-i64::from(n), count),
-        Piece::Rtrim => string.trim_end_matches(' ').to_owned(),
-        Piece::Ltrim => string.trim_start_matches(' ').to_owned(),
-        Piece::Btrim => string.trim_matches(' ').to_owned(),
+        Piece::TrimEnd => string.trim_end_matches(' ').to_owned(),
+        Piece::TrimStart => string.trim_start_matches(' ').to_owned(),
+        Piece::TrimBoth => string.trim_matches(' ').to_owned(),
     }
 }
 
@@ -312,9 +312,9 @@ fn pieces() -> impl Strategy<Value = Piece> {
         }),
         count().prop_map(Piece::Left),
         count().prop_map(Piece::Right),
-        Just(Piece::Rtrim),
-        Just(Piece::Ltrim),
-        Just(Piece::Btrim),
+        Just(Piece::TrimEnd),
+        Just(Piece::TrimStart),
+        Just(Piece::TrimBoth),
     ]
 }
 

@@ -149,6 +149,6 @@ fn aggregate_bulk<T: IntLane, C: ColumnReader<Value = T>, B: Copy>(
 pub(crate) fn present<S: Vectors, T>(set: S, block: &WordBlock<'_, T>, selected: u64) -> u64 {
     match block {
         WordBlock::Dense { non_nulls, .. } => selected & non_nulls,
-        WordBlock::Datum { isnull, .. } => selected & set.non_null_bits(isnull),
+        WordBlock::Slots { nulls, .. } => selected & set.non_null_bits(nulls),
     }
 }
