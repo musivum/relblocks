@@ -210,12 +210,12 @@ fn filters_match_the_model_and_the_row_path<W: Width>() {
 }
 
 #[test]
-fn filters_match_the_model_and_the_row_path_int4() {
+fn filters_match_the_model_and_the_row_path_i32() {
     filters_match_the_model_and_the_row_path::<i32>();
 }
 
 #[test]
-fn filters_match_the_model_and_the_row_path_int8() {
+fn filters_match_the_model_and_the_row_path_i64() {
     filters_match_the_model_and_the_row_path::<i64>();
 }
 
@@ -265,12 +265,12 @@ fn comparisons_match_scalar_model<W: Width>() {
 }
 
 #[test]
-fn comparisons_match_scalar_model_int4() {
+fn comparisons_match_scalar_model_i32() {
     comparisons_match_scalar_model::<i32>();
 }
 
 #[test]
-fn comparisons_match_scalar_model_int8() {
+fn comparisons_match_scalar_model_i64() {
     comparisons_match_scalar_model::<i64>();
 }
 
@@ -291,12 +291,12 @@ fn successive_filters_keep_only_the_intersection<W: Width>() {
 }
 
 #[test]
-fn successive_filters_keep_only_the_intersection_int4() {
+fn successive_filters_keep_only_the_intersection_i32() {
     successive_filters_keep_only_the_intersection::<i32>();
 }
 
 #[test]
-fn successive_filters_keep_only_the_intersection_int8() {
+fn successive_filters_keep_only_the_intersection_i64() {
     successive_filters_keep_only_the_intersection::<i64>();
 }
 
@@ -382,12 +382,12 @@ fn reader_error_keeps_current_and_later_words_without_rollback<W: Width>() {
 }
 
 #[test]
-fn reader_error_keeps_current_and_later_words_without_rollback_int4() {
+fn reader_error_keeps_current_and_later_words_without_rollback_i32() {
     reader_error_keeps_current_and_later_words_without_rollback::<i32>();
 }
 
 #[test]
-fn reader_error_keeps_current_and_later_words_without_rollback_int8() {
+fn reader_error_keeps_current_and_later_words_without_rollback_i64() {
     reader_error_keeps_current_and_later_words_without_rollback::<i64>();
 }
 
@@ -408,12 +408,12 @@ fn empty_words_and_unselected_unprepared_rows_are_not_read<W: Width>() {
 }
 
 #[test]
-fn empty_words_and_unselected_unprepared_rows_are_not_read_int4() {
+fn empty_words_and_unselected_unprepared_rows_are_not_read_i32() {
     empty_words_and_unselected_unprepared_rows_are_not_read::<i32>();
 }
 
 #[test]
-fn empty_words_and_unselected_unprepared_rows_are_not_read_int8() {
+fn empty_words_and_unselected_unprepared_rows_are_not_read_i64() {
     empty_words_and_unselected_unprepared_rows_are_not_read::<i64>();
 }
 
@@ -436,11 +436,11 @@ fn dimension_errors_never_read_or_mutate<W: Width>() {
 }
 
 #[test]
-fn dimension_errors_never_read_or_mutate_int4() {
+fn dimension_errors_never_read_or_mutate_i32() {
     dimension_errors_never_read_or_mutate::<i32>();
 }
 
 #[test]
-fn dimension_errors_never_read_or_mutate_int8() {
+fn dimension_errors_never_read_or_mutate_i64() {
     dimension_errors_never_read_or_mutate::<i64>();
 }

@@ -310,14 +310,14 @@ fn the_fold_is_hashint8s() {
 }
 
 #[test]
-fn an_int8_in_int4_range_hashes_like_the_int4() {
+fn an_i64_in_i32_range_hashes_like_the_i32() {
     property(
         nrows().prop_flat_map(|nrows| proptest::collection::vec(integer::<i32>(), nrows)),
-        |small| an_int8_in_int4_range_hashes_like_its_int4(&small),
+        |small| an_i64_in_i32_range_hashes_like_its_i32(&small),
     );
 }
 
-fn an_int8_in_int4_range_hashes_like_its_int4(small: &[i32]) -> Result<()> {
+fn an_i64_in_i32_range_hashes_like_its_i32(small: &[i32]) -> Result<()> {
     let wide: Vec<i64> = small.iter().map(|&value| i64::from(value)).collect();
     let nrows = small.len();
     let rows_words = all_rows(nrows);
@@ -432,12 +432,12 @@ fn reject_narrows_valid_and_group_hashes_nulls_as_one_key<T: Key>() -> Result<()
 }
 
 #[test]
-fn reject_narrows_valid_and_group_hashes_nulls_as_one_key_int4() -> Result<()> {
+fn reject_narrows_valid_and_group_hashes_nulls_as_one_key_i32() -> Result<()> {
     reject_narrows_valid_and_group_hashes_nulls_as_one_key::<i32>()
 }
 
 #[test]
-fn reject_narrows_valid_and_group_hashes_nulls_as_one_key_int8() -> Result<()> {
+fn reject_narrows_valid_and_group_hashes_nulls_as_one_key_i64() -> Result<()> {
     reject_narrows_valid_and_group_hashes_nulls_as_one_key::<i64>()
 }
 
@@ -516,12 +516,12 @@ fn a_rejected_row_is_not_read_by_later_keys<T: Key>() -> Result<()> {
 }
 
 #[test]
-fn a_rejected_row_is_not_read_by_later_keys_int4() -> Result<()> {
+fn a_rejected_row_is_not_read_by_later_keys_i32() -> Result<()> {
     a_rejected_row_is_not_read_by_later_keys::<i32>()
 }
 
 #[test]
-fn a_rejected_row_is_not_read_by_later_keys_int8() -> Result<()> {
+fn a_rejected_row_is_not_read_by_later_keys_i64() -> Result<()> {
     a_rejected_row_is_not_read_by_later_keys::<i64>()
 }
 
@@ -629,12 +629,12 @@ fn chains_match_the_model_and_the_row_path<T: Key>() {
 }
 
 #[test]
-fn chains_match_the_model_and_the_row_path_int4() {
+fn chains_match_the_model_and_the_row_path_i32() {
     chains_match_the_model_and_the_row_path::<i32>();
 }
 
 #[test]
-fn chains_match_the_model_and_the_row_path_int8() {
+fn chains_match_the_model_and_the_row_path_i64() {
     chains_match_the_model_and_the_row_path::<i64>();
 }
 
@@ -706,11 +706,11 @@ fn dimension_errors_come_before_any_change<T: Key>() -> Result<()> {
 }
 
 #[test]
-fn dimension_errors_come_before_any_change_int4() -> Result<()> {
+fn dimension_errors_come_before_any_change_i32() -> Result<()> {
     dimension_errors_come_before_any_change::<i32>()
 }
 
 #[test]
-fn dimension_errors_come_before_any_change_int8() -> Result<()> {
+fn dimension_errors_come_before_any_change_i64() -> Result<()> {
     dimension_errors_come_before_any_change::<i64>()
 }

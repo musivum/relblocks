@@ -61,17 +61,17 @@ nothing.
   NULLs and the same value in every row that is not NULL, or the same
   error
 - **Verified by:**
-  `crates/relkernels/tests/filter.rs::filters_match_the_model_and_the_row_path_int4`;
-  `crates/relkernels/tests/filter.rs::filters_match_the_model_and_the_row_path_int8`;
-  `crates/relkernels/tests/compare.rs::comparisons_match_the_model_and_the_row_path_int4`;
-  `crates/relkernels/tests/compare.rs::comparisons_match_the_model_and_the_row_path_int8`;
-  `crates/relkernels/tests/arith.rs::every_shape_matches_the_model_on_both_paths_int4`;
-  `crates/relkernels/tests/arith.rs::every_shape_matches_the_model_on_both_paths_int8`;
+  `crates/relkernels/tests/filter.rs::filters_match_the_model_and_the_row_path_i32`;
+  `crates/relkernels/tests/filter.rs::filters_match_the_model_and_the_row_path_i64`;
+  `crates/relkernels/tests/compare.rs::comparisons_match_the_model_and_the_row_path_i32`;
+  `crates/relkernels/tests/compare.rs::comparisons_match_the_model_and_the_row_path_i64`;
+  `crates/relkernels/tests/arith.rs::every_shape_matches_the_model_on_both_paths_i32`;
+  `crates/relkernels/tests/arith.rs::every_shape_matches_the_model_on_both_paths_i64`;
   `crates/relkernels/tests/int16.rs::every_shape_matches_postgresql_on_both_paths`;
-  `crates/relkernels/tests/aggregate.rs::aggregates_match_the_model_and_the_row_path_int4`;
-  `crates/relkernels/tests/aggregate.rs::aggregates_match_the_model_and_the_row_path_int8`;
-  `crates/relkernels/tests/hash.rs::chains_match_the_model_and_the_row_path_int4`;
-  `crates/relkernels/tests/hash.rs::chains_match_the_model_and_the_row_path_int8`;
+  `crates/relkernels/tests/aggregate.rs::aggregates_match_the_model_and_the_row_path_i32`;
+  `crates/relkernels/tests/aggregate.rs::aggregates_match_the_model_and_the_row_path_i64`;
+  `crates/relkernels/tests/hash.rs::chains_match_the_model_and_the_row_path_i32`;
+  `crates/relkernels/tests/hash.rs::chains_match_the_model_and_the_row_path_i64`;
   `crates/relkernels/tests/cast.rs::widening_keeps_the_sign_and_the_nulls_on_every_shape_of_word`;
   `crates/relkernels/tests/cast.rs::narrowing_matches_the_model`;
   `crates/relkernels/src/set.rs::a_batch_writes_found_and_present`
@@ -81,8 +81,8 @@ nothing.
   value, and no other row fails
 - **THEN** the result of the row is NULL, and no overflow is reported
 - **Verified by:**
-  `crates/relkernels/tests/arith.rs::overflow_in_null_or_unselected_lanes_is_not_an_error_int4`;
-  `crates/relkernels/tests/arith.rs::overflow_in_null_or_unselected_lanes_is_not_an_error_int8`
+  `crates/relkernels/tests/arith.rs::overflow_in_null_or_unselected_lanes_is_not_an_error_i32`;
+  `crates/relkernels/tests/arith.rs::overflow_in_null_or_unselected_lanes_is_not_an_error_i64`
 
 ### Requirement: Calls refused
 A kernel SHALL refuse masks and outputs of other row counts than the
@@ -96,23 +96,23 @@ refused call.
 - **WHEN** a filter is given a selection of 64 rows for a column of 65
 - **THEN** the call fails, and the selection is as it was
 - **Verified by:**
-  `crates/relkernels/tests/filter.rs::dimension_errors_never_read_or_mutate_int4`;
-  `crates/relkernels/tests/filter.rs::dimension_errors_never_read_or_mutate_int8`
+  `crates/relkernels/tests/filter.rs::dimension_errors_never_read_or_mutate_i32`;
+  `crates/relkernels/tests/filter.rs::dimension_errors_never_read_or_mutate_i64`
 
 #### Scenario: A zero divisor
 - **WHEN** a selected row of a division of integers has the divisor 0
   and a dividend that is not NULL, and no other row fails
 - **THEN** the error is the one of a division by zero
 - **Verified by:**
-  `crates/relkernels/tests/arith.rs::semantics_follow_postgresql_int4`;
-  `crates/relkernels/tests/arith.rs::semantics_follow_postgresql_int8`
+  `crates/relkernels/tests/arith.rs::semantics_follow_postgresql_i32`;
+  `crates/relkernels/tests/arith.rs::semantics_follow_postgresql_i64`
 
 #### Scenario: A zero divisor in a row left out
 - **WHEN** the divisor 0 lies only in rows that are not selected or have
   a NULL dividend, and no other row fails
 - **THEN** the call succeeds
 - **Verified by:**
-  `crates/relkernels/tests/arith.rs::nulls_propagate_and_unselected_rows_stay_unmarked_int4`;
-  `crates/relkernels/tests/arith.rs::nulls_propagate_and_unselected_rows_stay_unmarked_int8`;
-  `crates/relkernels/tests/arith.rs::overflow_in_null_or_unselected_lanes_is_not_an_error_int4`;
-  `crates/relkernels/tests/arith.rs::overflow_in_null_or_unselected_lanes_is_not_an_error_int8`
+  `crates/relkernels/tests/arith.rs::nulls_propagate_and_unselected_rows_stay_unmarked_i32`;
+  `crates/relkernels/tests/arith.rs::nulls_propagate_and_unselected_rows_stay_unmarked_i64`;
+  `crates/relkernels/tests/arith.rs::overflow_in_null_or_unselected_lanes_is_not_an_error_i32`;
+  `crates/relkernels/tests/arith.rs::overflow_in_null_or_unselected_lanes_is_not_an_error_i64`

@@ -46,7 +46,7 @@ const SELECTIONS: [[u64; 2]; 3] = [
     [u64::MAX, 0x0003_8000_0f0f_00f0],
 ];
 
-/// A value that a Datum holds in its low bits.
+/// A value that a slot holds in its low bits.
 trait FromWord: Copy {
     fn from_word(word: u64) -> Self;
 }
@@ -63,31 +63,31 @@ impl FromWord for i64 {
     }
 }
 
-/// A column of Datums that hands its full words over whole, or, with
+/// A column of slots that hands its full words over whole, or, with
 /// `whole` false, only row by row.
-struct Datums<T> {
+struct Slots<T> {
     words: Vec<u64>,
-    isnull: Vec<bool>,
+    nulls: Vec<bool>,
     whole: bool,
     value: PhantomData<T>,
 }
 
-impl<T: FromWord> Datums<T> {
-    fn new(words: Vec<u64>, isnull: Vec<bool>, whole: bool) -> Self {
+impl<T: FromWord> Slots<T> {
+    fn new(words: Vec<u64>, nulls: Vec<bool>, whole: bool) -> Self {
         Self {
             words,
-            isnull,
+            nulls,
             whole,
             value: PhantomData,
         }
     }
 
     fn value(&self, row: usize) -> Option<T> {
-        (!self.isnull[row]).then(|| T::from_word(self.words[row]))
+        (!self.nulls[row]).then(|| T::from_word(self.words[row]))
     }
 }
 
-impl<T: FromWord> ColumnReader for Datums<T> {
+impl<T: FromWord> ColumnReader for Slots<T> {
     type Value = T;
 
     fn nrows(&self) -> usize {
@@ -116,7 +116,7 @@ impl<T: FromWord> ColumnReader for Datums<T> {
         }
         Some(WordBlock::Slots {
             values: self.words[rows.clone()].try_into().ok()?,
-            nulls: self.isnull[rows].try_into().ok()?,
+            nulls: self.nulls[rows].try_into().ok()?,
         })
     }
 }
@@ -127,7 +127,7 @@ fn is_null(row: usize) -> bool {
 
 /// The i32 of a row, between -1001 and 1001; a NULL row holds an edge
 /// of the type instead.
-fn int4(row: usize) -> i32 {
+fn i32_of(row: usize) -> i32 {
     match (is_null(row), row % 2) {
         (true, 0) => i32::MIN,
         (true, _) => i32::MAX,
@@ -140,25 +140,25 @@ fn divisor(row: usize) -> i32 {
     (row % 13) as i32 + 2
 }
 
-/// The i32 Datums of `value`, whole or by rows.
-fn int4s(value: fn(usize) -> i32, whole: bool) -> Datums<i32> {
+/// The i32 slots of `value`, whole or by rows.
+fn i32_slots(value: fn(usize) -> i32, whole: bool) -> Slots<i32> {
     let words = (0..NROWS)
         .map(|row| u64::from(value(row) as u32) | HIGH)
         .collect();
-    Datums::new(words, (0..NROWS).map(is_null).collect(), whole)
+    Slots::new(words, (0..NROWS).map(is_null).collect(), whole)
 }
 
-/// The i64 Datums: values beyond the range of an i32, and the edges
+/// The i64 slots: values beyond the range of an i32, and the edges
 /// of i64 in the NULL rows.
-fn int8s(whole: bool) -> Datums<i64> {
+fn i64_slots(whole: bool) -> Slots<i64> {
     let words = (0..NROWS)
         .map(|row| match (is_null(row), row % 2) {
             (true, 0) => i64::MIN as u64,
             (true, _) => i64::MAX as u64,
-            (false, _) => (i64::from(int4(row)) * 3_000_000_007) as u64,
+            (false, _) => (i64::from(i32_of(row)) * 3_000_000_007) as u64,
         })
         .collect();
-    Datums::new(words, (0..NROWS).map(is_null).collect(), whole)
+    Slots::new(words, (0..NROWS).map(is_null).collect(), whole)
 }
 
 fn selected(selection: &[u64], row: usize) -> bool {
@@ -172,11 +172,11 @@ fn written<T: Copy>(slot: &MaybeUninit<T>) -> T {
     unsafe { slot.assume_init() }
 }
 
-/// The count of a Datum block reads its NULL flags and the selection of
+/// The count of a block of slots reads its NULL flags and the selection of
 /// every quarter of a word.
 #[test]
-fn a_count_of_datums_counts_the_selected_rows_that_are_not_null() -> Result<()> {
-    let whole = int4s(int4, true);
+fn a_count_of_slots_counts_the_selected_rows_that_are_not_null() -> Result<()> {
+    let whole = i32_slots(i32_of, true);
     for selection in SELECTIONS {
         let rows = RowMaskView::try_new(NROWS, &selection)?;
         let expected = (0..NROWS)
@@ -187,12 +187,12 @@ fn a_count_of_datums_counts_the_selected_rows_that_are_not_null() -> Result<()> 
     Ok(())
 }
 
-/// Sums and extremes of whole words of Datums add up the selected rows
+/// Sums and extremes of whole words of slots add up the selected rows
 /// that are not NULL, each read from its low bits for an i32.
 #[test]
-fn sums_and_extremes_of_datums_are_those_of_their_rows() -> Result<()> {
-    let (whole, by_rows) = (int4s(int4, true), int4s(int4, false));
-    let (whole8, by_rows8) = (int8s(true), int8s(false));
+fn sums_and_extremes_of_slots_are_those_of_their_rows() -> Result<()> {
+    let (whole, by_rows) = (i32_slots(i32_of, true), i32_slots(i32_of, false));
+    let (whole8, by_rows8) = (i64_slots(true), i64_slots(false));
     for selection in SELECTIONS {
         let rows = RowMaskView::try_new(NROWS, &selection)?;
         let what = format!("{selection:x?}");
@@ -226,7 +226,7 @@ fn sums_and_extremes_of_datums_are_those_of_their_rows() -> Result<()> {
 }
 
 /// A full word with no NULL is reduced without a mask: its extreme is
-/// found in whichever row it lies, dense and Datum alike.
+/// found in whichever row it lies, dense and slots alike.
 #[test]
 fn an_extreme_of_a_full_word_is_found_in_any_row() -> Result<()> {
     let selection = [u64::MAX];
@@ -238,24 +238,24 @@ fn an_extreme_of_a_full_word_is_found_in_any_row() -> Result<()> {
                 .collect();
             let dense = ColumnView::try_new(&values, None)?;
             let words = values.iter().map(|&v| u64::from(v as u32) | HIGH);
-            let datums = Datums::<i32>::new(words.collect(), vec![false; 64], true);
+            let slots = Slots::<i32>::new(words.collect(), vec![false; 64], true);
             let least = values.iter().min().copied();
             let greatest = values.iter().max().copied();
             assert_eq!(int32::min(&dense, &rows)?, least, "row {at}");
-            assert_eq!(int32::min(&datums, &rows)?, least, "row {at}");
+            assert_eq!(int32::min(&slots, &rows)?, least, "row {at}");
             assert_eq!(int32::max(&dense, &rows)?, greatest, "row {at}");
-            assert_eq!(int32::max(&datums, &rows)?, greatest, "row {at}");
+            assert_eq!(int32::max(&slots, &rows)?, greatest, "row {at}");
         }
     }
     Ok(())
 }
 
-/// A filter of whole words of Datums passes the rows whose value passes
+/// A filter of whole words of slots passes the rows whose value passes
 /// and never a NULL row, whose value would.
 #[test]
-fn a_filter_of_datums_passes_the_rows_whose_value_passes() -> Result<()> {
-    let (whole, by_rows) = (int4s(int4, true), int4s(int4, false));
-    let (whole8, by_rows8) = (int8s(true), int8s(false));
+fn a_filter_of_slots_passes_the_rows_whose_value_passes() -> Result<()> {
+    let (whole, by_rows) = (i32_slots(i32_of, true), i32_slots(i32_of, false));
+    let (whole8, by_rows8) = (i64_slots(true), i64_slots(false));
     for selection in SELECTIONS {
         for op in [CompareOp::Lt, CompareOp::Ge] {
             let filtered = |column: &dyn Fn(&mut RowMask<'_>) -> Result<()>| {
@@ -279,11 +279,11 @@ fn a_filter_of_datums_passes_the_rows_whose_value_passes() -> Result<()> {
     Ok(())
 }
 
-/// Widening whole words of Datums writes each selected non-NULL row's
+/// Widening whole words of slots writes each selected non-NULL row's
 /// i32, read from the low bits, and marks those rows alone.
 #[test]
-fn widened_datums_are_the_int4s_of_their_rows() -> Result<()> {
-    let widened = |column: &Datums<i32>, rows: &RowMaskView<'_>| -> Result<_> {
+fn widened_slots_are_the_i32s_of_their_rows() -> Result<()> {
+    let widened = |column: &Slots<i32>, rows: &RowMaskView<'_>| -> Result<_> {
         let mut values = vec![MaybeUninit::new(i64::MIN); NROWS];
         let mut words = [0; 2];
         i32_to_i64(
@@ -298,7 +298,7 @@ fn widened_datums_are_the_int4s_of_their_rows() -> Result<()> {
             .collect();
         Ok((words, values))
     };
-    let (whole, by_rows) = (int4s(int4, true), int4s(int4, false));
+    let (whole, by_rows) = (i32_slots(i32_of, true), i32_slots(i32_of, false));
     for selection in SELECTIONS {
         let rows = RowMaskView::try_new(NROWS, &selection)?;
         assert_eq!(
@@ -310,11 +310,11 @@ fn widened_datums_are_the_int4s_of_their_rows() -> Result<()> {
     Ok(())
 }
 
-/// The lanes that whole words of Datums compute one by one, an i32
-/// division by a column and an i64 product, read each Datum as its
+/// The lanes that whole words of slots compute one by one, an i32
+/// division by a column and an i64 product, read each slot as its
 /// width does.
 #[test]
-fn arithmetic_lane_by_lane_reads_each_datum_as_its_width() -> Result<()> {
+fn arithmetic_lane_by_lane_reads_each_slot_as_its_width() -> Result<()> {
     fn computed<T: Copy>(
         run: impl Fn(&mut [MaybeUninit<T>], &mut RowMask<'_>) -> Result<()>,
         sentinel: T,
@@ -328,13 +328,13 @@ fn arithmetic_lane_by_lane_reads_each_datum_as_its_width() -> Result<()> {
             .map(|row| (row, written(&values[row])))
             .collect())
     }
-    let (left, left_rows) = (int4s(int4, true), int4s(int4, false));
-    let (right, right_rows) = (int4s(divisor, true), int4s(divisor, false));
-    let (whole8, by_rows8) = (int8s(true), int8s(false));
+    let (left, left_rows) = (i32_slots(i32_of, true), i32_slots(i32_of, false));
+    let (right, right_rows) = (i32_slots(divisor, true), i32_slots(divisor, false));
+    let (whole8, by_rows8) = (i64_slots(true), i64_slots(false));
     for selection in SELECTIONS {
         let rows = RowMaskView::try_new(NROWS, &selection)?;
         let what = format!("{selection:x?}");
-        let quotients = |l: &Datums<i32>, r: &Datums<i32>| {
+        let quotients = |l: &Slots<i32>, r: &Slots<i32>| {
             computed(
                 |out, non_nulls| int32::arith_columns(ArithOp::Div, l, r, &rows, out, non_nulls),
                 0,
@@ -345,7 +345,7 @@ fn arithmetic_lane_by_lane_reads_each_datum_as_its_width() -> Result<()> {
             quotients(&left_rows, &right_rows)?,
             "{what}"
         );
-        let products = |column: &Datums<i64>| {
+        let products = |column: &Slots<i64>| {
             computed(
                 |out, non_nulls| {
                     int64::arith_scalar(ArithOp::Mul, column, 3, &rows, out, non_nulls)
@@ -362,7 +362,7 @@ fn arithmetic_lane_by_lane_reads_each_datum_as_its_width() -> Result<()> {
 /// every quarter, at other rows in each, and at both lanes of a vector
 /// of two.
 #[test]
-fn an_int8_set_finds_its_keys_anywhere_in_a_word() -> Result<()> {
+fn an_i64_set_finds_its_keys_anywhere_in_a_word() -> Result<()> {
     let values: Vec<i64> = (0..64).map(|row| row * 1_000_003).collect();
     let hits = |row: usize| matches!(row % 16, 7 | 10 | 14) || row % 16 == row / 16;
     let keys: Vec<i64> = (0..64)
@@ -384,7 +384,7 @@ fn an_int8_set_finds_its_keys_anywhere_in_a_word() -> Result<()> {
     };
     let rows = RowMaskView::try_new(64, &selection)?;
     let dense = ColumnView::try_new(&values, None)?;
-    let datums = Datums::<i64>::new(
+    let slots = Slots::<i64>::new(
         values.iter().map(|&v| v as u64).collect(),
         vec![false; 64],
         true,
@@ -394,7 +394,7 @@ fn an_int8_set_finds_its_keys_anywhere_in_a_word() -> Result<()> {
         (expected, u64::MAX)
     );
     assert_eq!(
-        found(&|f, p| in_set(&set, &datums, rows, f, p))?,
+        found(&|f, p| in_set(&set, &slots, rows, f, p))?,
         (expected, u64::MAX)
     );
     Ok(())

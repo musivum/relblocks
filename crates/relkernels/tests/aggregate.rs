@@ -61,7 +61,7 @@ trait Lane: Int + Ord + From<i32> {
 }
 
 impl Lane for i32 {
-    const NAME: &'static str = "int4";
+    const NAME: &'static str = "i32";
     const MIN: Self = i32::MIN;
     const SUMS: bool = true;
     fn widen(self) -> i64 {
@@ -88,7 +88,7 @@ impl Lane for i32 {
 }
 
 impl Lane for i64 {
-    const NAME: &'static str = "int8";
+    const NAME: &'static str = "i64";
     const MIN: Self = i64::MIN;
     const SUMS: bool = false;
     fn widen(self) -> i64 {
@@ -213,12 +213,12 @@ fn aggregates_match_the_model_and_the_row_path<W: Lane>() {
 }
 
 #[test]
-fn aggregates_match_the_model_and_the_row_path_int4() {
+fn aggregates_match_the_model_and_the_row_path_i32() {
     aggregates_match_the_model_and_the_row_path::<i32>();
 }
 
 #[test]
-fn aggregates_match_the_model_and_the_row_path_int8() {
+fn aggregates_match_the_model_and_the_row_path_i64() {
     aggregates_match_the_model_and_the_row_path::<i64>();
 }
 

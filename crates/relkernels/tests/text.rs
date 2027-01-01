@@ -381,9 +381,9 @@ fn pieces_match_the_characters() {
 }
 
 /// A column of `char(n)` values: NULL, a value not in place, or bytes.
-struct Bpchars(Vec<Option<Option<Vec<u8>>>>);
+struct Values(Vec<Option<Option<Vec<u8>>>>);
 
-impl Strings for Bpchars {
+impl Strings for Values {
     fn get(&self, row: usize) -> Text<'_> {
         match &self.0[row] {
             None => Text::Null,
@@ -418,7 +418,7 @@ impl Strings for Repeated {
 
 /// Bytes of `a`, `b` and spaces, so that values differ in their trailing
 /// spaces alone.
-fn bpchar_bytes() -> impl Strategy<Value = Vec<u8>> {
+fn spaced_bytes() -> impl Strategy<Value = Vec<u8>> {
     vec(select(vec![b'a', b'b', b' ']), 0..6)
 }
 
@@ -426,17 +426,17 @@ fn bpchar_bytes() -> impl Strategy<Value = Vec<u8>> {
 /// keep and set aside the same rows whether the scalar is prepared once or
 /// read row by row.
 #[test]
-fn a_bpchar_scalar_prepared_once_compares_as_one_read_per_row() {
+fn a_scalar_trimmed_once_compares_as_one_trimmed_per_row() {
     let row = prop_oneof![
         1 => Just(None),
         1 => Just(Some(None)),
-        6 => bpchar_bytes().prop_map(|bytes| Some(Some(bytes))),
+        6 => spaced_bytes().prop_map(|bytes| Some(Some(bytes))),
     ];
     property(
-        (vec(row, 0..130), bpchar_bytes()),
+        (vec(row, 0..130), spaced_bytes()),
         |(values, scalar)| -> Result<()> {
             let nrows = values.len();
-            let column = Bpchars(values);
+            let column = Values(values);
             let selected = selected(nrows);
             for equal in [true, false] {
                 for scalar_left in [false, true] {
@@ -578,7 +578,7 @@ fn two_columns_compare_by_their_bytes() -> Result<()> {
         right.push(r);
     }
     let nrows = left.len();
-    let (left, right) = (Bpchars(left), Bpchars(right));
+    let (left, right) = (Values(left), Values(right));
     let mut selected = selected(nrows);
     // Every row of a NULL or a value not in place is selected.
     for row in nrows - 5..nrows {
