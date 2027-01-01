@@ -5,8 +5,8 @@
 //! decimals exactly, + and - keep the larger scale and * the sum of
 //! scales, a cast to an integer rounds half away from zero. A result of
 //! more than 18 digits is `None`, for the caller to compute by its own
-//! means. The batch functions ([`filter`], [`compute`], [`to_int4`],
-//! [`to_int8`], [`read`]) run them over the selected rows of a
+//! means. The batch functions ([`filter`], [`compute`], [`to_i32`],
+//! [`to_i64`], [`read`]) run them over the selected rows of a
 //! [`Source`], with the rows they leave to the caller in a mask of their
 //! own.
 
@@ -479,7 +479,7 @@ fn to_int<T: Copy>(
 /// # Errors
 ///
 /// Masks or arrays of different row counts fail before any mutation.
-pub fn to_int4(
+pub fn to_i32(
     source: &impl Source,
     rows: RowMaskView<'_>,
     values: &mut [MaybeUninit<i32>],
@@ -491,13 +491,13 @@ pub fn to_int4(
     })
 }
 
-/// The decimals of the selected rows as `i64`, as [`to_int4`] gives them,
+/// The decimals of the selected rows as `i64`, as [`to_i32`] gives them,
 /// rounded half away from zero too, as PostgreSQL rounds; each one fits.
 ///
 /// # Errors
 ///
 /// Masks or arrays of different row counts fail before any mutation.
-pub fn to_int8(
+pub fn to_i64(
     source: &impl Source,
     rows: RowMaskView<'_>,
     values: &mut [MaybeUninit<i64>],

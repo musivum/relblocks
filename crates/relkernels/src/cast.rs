@@ -38,20 +38,20 @@ use crate::simd::{Simd, Token};
 /// ```
 /// use std::mem::MaybeUninit;
 /// use relkernels::{ColumnView, RowMask, RowMaskView};
-/// use relkernels::cast::int4_to_int8;
+/// use relkernels::cast::i32_to_i64;
 ///
 /// let values = [i32::MIN, -1, 7, i32::MAX];
 /// let column = ColumnView::try_new(&values, None)?;
 /// let rows = RowMaskView::try_new(4, &[0b1011])?;
 /// let mut out = [MaybeUninit::uninit(); 4];
 /// let mut words = [0];
-/// int4_to_int8(&column, &rows, &mut out, &mut RowMask::try_new(4, &mut words)?)?;
+/// i32_to_i64(&column, &rows, &mut out, &mut RowMask::try_new(4, &mut words)?)?;
 /// assert_eq!(words, [0b1011]);
 /// // SAFETY: the mask marks the rows the kernel wrote.
 /// assert_eq!(unsafe { out[3].assume_init() }, i64::from(i32::MAX));
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-pub fn int4_to_int8<C: ColumnReader<Value = i32>>(
+pub fn i32_to_i64<C: ColumnReader<Value = i32>>(
     column: &C,
     rows: &RowMaskView<'_>,
     values: &mut [MaybeUninit<i64>],
@@ -119,7 +119,7 @@ fn word_rows<C: ColumnReader<Value = i32>>(
 }
 
 /// Narrow the selected i64 values into `values` and `non_nulls`, with the
-/// output contract of [`int4_to_int8`]; a selected non-NULL value outside
+/// output contract of [`i32_to_i64`]; a selected non-NULL value outside
 /// the i32 range fails the call, as a cast in PostgreSQL does.
 ///
 /// Row by row: it serves a cast a query names. A function over an `i32` and
@@ -134,23 +134,23 @@ fn word_rows<C: ColumnReader<Value = i32>>(
 /// ```
 /// use std::mem::MaybeUninit;
 /// use relkernels::{ColumnView, RowMask, RowMaskView};
-/// use relkernels::cast::int8_to_int4;
+/// use relkernels::cast::i64_to_i32;
 ///
 /// let values = [i64::from(i32::MIN), -1, 1 << 40, i64::from(i32::MAX)];
 /// let column = ColumnView::try_new(&values, None)?;
 /// let rows = RowMaskView::try_new(4, &[0b1011])?;
 /// let mut out = [MaybeUninit::uninit(); 4];
 /// let mut words = [0];
-/// int8_to_int4(&column, &rows, &mut out, &mut RowMask::try_new(4, &mut words)?)?;
+/// i64_to_i32(&column, &rows, &mut out, &mut RowMask::try_new(4, &mut words)?)?;
 /// assert_eq!(words, [0b1011]);
 /// // SAFETY: the mask marks the rows the kernel wrote.
 /// assert_eq!(unsafe { out[3].assume_init() }, i32::MAX);
 /// // The row past the i32 range fails once it is selected.
 /// let all = RowMaskView::try_new(4, &[0b1111])?;
-/// assert!(int8_to_int4(&column, &all, &mut out, &mut RowMask::try_new(4, &mut words)?).is_err());
+/// assert!(i64_to_i32(&column, &all, &mut out, &mut RowMask::try_new(4, &mut words)?).is_err());
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-pub fn int8_to_int4<C: ColumnReader<Value = i64>>(
+pub fn i64_to_i32<C: ColumnReader<Value = i64>>(
     column: &C,
     rows: &RowMaskView<'_>,
     values: &mut [MaybeUninit<i32>],

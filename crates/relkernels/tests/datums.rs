@@ -22,7 +22,7 @@ use std::marker::PhantomData;
 use std::mem::MaybeUninit;
 
 use anyhow::{Result, ensure};
-use relkernels::cast::int4_to_int8;
+use relkernels::cast::i32_to_i64;
 use relkernels::count::count;
 use relkernels::ops::{ArithOp, CompareOp};
 use relkernels::set::{KeySet, in_set};
@@ -286,7 +286,7 @@ fn widened_datums_are_the_int4s_of_their_rows() -> Result<()> {
     let widened = |column: &Datums<i32>, rows: &RowMaskView<'_>| -> Result<_> {
         let mut values = vec![MaybeUninit::new(i64::MIN); NROWS];
         let mut words = [0; 2];
-        int4_to_int8(
+        i32_to_i64(
             column,
             rows,
             &mut values,

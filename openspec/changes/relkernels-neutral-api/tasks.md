@@ -23,7 +23,7 @@ patterns of both files of `.cargo/`. Each is checked by `cargo test
 `.github/scripts/check-specs.sh`; and the list of mutants that each
 pattern matches, as the design says.
 
-- [ ] 2.1 The casts and the conversions of decimals, as the design's
+- [x] 2.1 The casts and the conversions of decimals, as the design's
       list names them
 - [ ] 2.2 The module `int16`, with its file and its tests' file, the
       variants of `ArithmeticError`, and the texts of the errors in
