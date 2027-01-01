@@ -78,7 +78,6 @@ pub fn relkernels::decimal::compute(op: relkernels::decimal::Op, left: &impl rel
 pub fn relkernels::decimal::extreme(terms: &impl relkernels::decimal::Terms, rows: relhash::row_mask::RowMaskView<'_>, max: bool, state: core::option::Option<relkernels::decimal::Decimal>, rest: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<core::option::Option<(usize, relkernels::decimal::Decimal)>>
 pub fn relkernels::decimal::filter(op: relkernels::ops::CompareOp, left: &impl relkernels::decimal::Source, right: &impl relkernels::decimal::Source, rows: &mut relhash::row_mask::RowMask<'_>, rest: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
 pub fn relkernels::decimal::read(source: &impl relkernels::decimal::Source, rows: relhash::row_mask::RowMaskView<'_>, scales: relkernels::decimal::Scales<'_>, values: &mut [core::mem::maybe_uninit::MaybeUninit<i64>], decimals: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
-pub fn relkernels::decimal::sum(source: &impl relkernels::decimal::Source, rows: relhash::row_mask::RowMaskView<'_>, total: &mut relkernels::decimal::Sum, rest: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
 pub fn relkernels::decimal::sum_terms(terms: &impl relkernels::decimal::Terms, rows: relhash::row_mask::RowMaskView<'_>, total: &mut relkernels::decimal::Sum, rest: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
 pub fn relkernels::decimal::to_i32(source: &impl relkernels::decimal::Source, rows: relhash::row_mask::RowMaskView<'_>, values: &mut [core::mem::maybe_uninit::MaybeUninit<i32>], non_nulls: &mut relhash::row_mask::RowMask<'_>, rest: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
 pub fn relkernels::decimal::to_i64(source: &impl relkernels::decimal::Source, rows: relhash::row_mask::RowMaskView<'_>, values: &mut [core::mem::maybe_uninit::MaybeUninit<i64>], non_nulls: &mut relhash::row_mask::RowMask<'_>, rest: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
@@ -171,8 +170,6 @@ pub relkernels::text::Piece::Substring::start: i32
 pub relkernels::text::Piece::TrimBoth
 pub relkernels::text::Piece::TrimEnd
 pub relkernels::text::Piece::TrimStart
-impl relkernels::text::Piece
-pub fn relkernels::text::Piece::bounds(self, string: &[u8], chars: relkernels::text::Chars) -> anyhow::Result<(usize, usize), relkernels::text::TextError>
 pub enum relkernels::text::Text<'a>
 pub relkernels::text::Text::Bytes(&'a [u8])
 pub relkernels::text::Text::Null
@@ -191,13 +188,9 @@ pub struct relkernels::text::Like<'p>
 impl<'p> relkernels::text::Like<'p>
 pub fn relkernels::text::Like<'p>::matches(&self, string: &[u8]) -> bool
 pub fn relkernels::text::Like<'p>::parse(pattern: &'p [u8]) -> core::option::Option<Self>
-pub const relkernels::text::MAX_PIECES: usize
 pub trait relkernels::text::Strings
 pub fn relkernels::text::Strings::constant(&self) -> core::option::Option<&[u8]>
 pub fn relkernels::text::Strings::get(&self, row: usize) -> relkernels::text::Text<'_>
-pub fn relkernels::text::bpchar_len(bytes: &[u8]) -> usize
-pub fn relkernels::text::char_count(bytes: &[u8], chars: relkernels::text::Chars) -> i64
-pub fn relkernels::text::char_offset(bytes: &[u8], n: i64, chars: relkernels::text::Chars) -> usize
 pub fn relkernels::text::compare(equal: bool, bpchar: bool, left: &impl relkernels::text::Strings, right: &impl relkernels::text::Strings, rows: &mut relhash::row_mask::RowMask<'_>, rest: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
 pub fn relkernels::text::lengths(length: relkernels::text::Length, chars: relkernels::text::Chars, source: &impl relkernels::text::Strings, rows: relhash::row_mask::RowMaskView<'_>, values: &mut [core::mem::maybe_uninit::MaybeUninit<i32>], non_nulls: &mut relhash::row_mask::RowMask<'_>, rest: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>
 pub fn relkernels::text::like(source: &impl relkernels::text::Strings, pattern: &relkernels::text::Like<'_>, negate: bool, rows: &mut relhash::row_mask::RowMask<'_>, rest: &mut relhash::row_mask::RowMask<'_>) -> anyhow::Result<()>

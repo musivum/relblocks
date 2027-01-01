@@ -44,6 +44,31 @@ the text of an error.
   - `murmurhash32` is `hash::fmix32`, the name its author gave it: it
     is the last step of MurmurHash3 and not that hash of 4 bytes.
 
+### Removed
+
+- `decimal::sum`, which was `decimal::sum_terms` over this adapter. A
+  caller whose column is a `Source` alone writes it in its own code and
+  passes `&SourceTerms(source)`:
+
+  ```rust
+  struct SourceTerms<'s, S>(&'s S);
+
+  impl<S: Source> Terms for SourceTerms<'_, S> {
+      fn term(&self, row: usize) -> Term {
+          match self.0.get(row) {
+              Arg::Null => Term::Null,
+              Arg::Decimal(decimal) => Term::Decimal(decimal),
+              _ => Term::Other,
+          }
+      }
+  }
+  ```
+- `text::char_count`, `char_offset`, `bpchar_len` and `Piece::bounds`,
+  which work on one string as steps of `lengths`, `pieces` and
+  `compare`. A caller uses these, over a batch of one row if need be.
+- `text::MAX_PIECES`: the text of `Like::parse` gives the number, 32,
+  and its `None` tells that a pattern is not taken.
+
 ## 0.1.0
 
 The first version on crates.io.

@@ -10,9 +10,8 @@
 //! multibyte encodings are not taken. A LIKE pattern is
 //! matched by its pieces between `%`s: the first against the start, the
 //! last against the end, the others found in order between, the first
-//! few of them by a substring search of `memchr` made once a pattern; a
-//! pattern with
-//! `_` or an escape, or with more pieces than [`MAX_PIECES`], is not taken
+//! few of them by a substring search of `memchr` made once a pattern. A
+//! pattern with `_` or an escape, or with more than 32 pieces, is not taken
 //! ([`Like::parse`]), and stays with the caller.
 //!
 //! The batch functions run over the selected rows of a [`Strings`] source:
@@ -52,7 +51,7 @@ impl std::error::Error for TextError {}
 
 /// The characters of the bytes: in UTF-8 the bytes that do not continue one.
 #[inline]
-pub fn char_count(bytes: &[u8], chars: Chars) -> i64 {
+fn char_count(bytes: &[u8], chars: Chars) -> i64 {
     match chars {
         Chars::Bytes => bytes.len() as i64,
         Chars::Utf8 => bytes.iter().filter(|&&byte| byte & 0xC0 != 0x80).count() as i64,
@@ -78,7 +77,7 @@ const fn utf8_length(lead: u8) -> usize {
 /// The byte offset past the first `n` characters of the bytes, at most
 /// their length; 0 for `n` of 0 or less.
 #[inline]
-pub fn char_offset(bytes: &[u8], n: i64, chars: Chars) -> usize {
+fn char_offset(bytes: &[u8], n: i64, chars: Chars) -> usize {
     match chars {
         Chars::Bytes => n.clamp(0, bytes.len() as i64) as usize,
         Chars::Utf8 => {
@@ -96,7 +95,7 @@ pub fn char_offset(bytes: &[u8], n: i64, chars: Chars) -> usize {
 /// How many bytes a string has without its trailing spaces, byte 0x20,
 /// which do not count in PostgreSQL's `char(n)`.
 #[inline]
-pub fn bpchar_len(bytes: &[u8]) -> usize {
+fn trimmed_len(bytes: &[u8]) -> usize {
     bytes
         .iter()
         .rposition(|&byte| byte != b' ')
@@ -122,8 +121,9 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     None
 }
 
-/// The most pieces between `%`s a LIKE pattern [`Like::parse`] takes.
-pub const MAX_PIECES: usize = 32;
+/// The most pieces of a LIKE pattern [`Like::parse`] takes, whose text
+/// gives the number.
+const MAX_PIECES: usize = 32;
 
 /// The non-empty inner pieces of a pattern found by a searcher of
 /// `memchr::memmem` made once a pattern, which over a string long enough
@@ -150,8 +150,10 @@ pub struct Like<'p> {
 
 impl<'p> Like<'p> {
     /// The pieces of a pattern, or `None` for one with `_` or an escape,
-    /// with more than [`MAX_PIECES`] pieces, or of more bytes than a piece's
-    /// offset of 32 bits holds.
+    /// with more than 32 pieces, or of more bytes than a piece's offset of
+    /// 32 bits holds. The pieces are what stands before, between and after
+    /// the `%`s, the empty ones too: a pattern has one more than it has
+    /// `%`s, so one of at most 31 is taken.
     pub fn parse(pattern: &'p [u8]) -> Option<Self> {
         if u32::try_from(pattern.len()).is_err() {
             return None;
@@ -344,7 +346,7 @@ fn compare_bpchar_constant(
     rows: &mut RowMask<'_>,
     rest: &mut RowMask<'_>,
 ) -> Result<()> {
-    let trimmed = &constant[..bpchar_len(constant)];
+    let trimmed = &constant[..trimmed_len(constant)];
     filter_rows(rows, rest, |row| match column.get(row) {
         Text::Null => None,
         Text::Bytes(value) => Some(Some(bpchar_equals_trimmed(value, trimmed) == equal)),
@@ -379,7 +381,7 @@ pub fn compare(
         (Text::Null, _) | (_, Text::Null) => None,
         (Text::Bytes(a), Text::Bytes(b)) => Some(Some(
             if bpchar {
-                a[..bpchar_len(a)] == b[..bpchar_len(b)]
+                a[..trimmed_len(a)] == b[..trimmed_len(b)]
             } else {
                 a == b
             } == equal,
@@ -474,7 +476,7 @@ pub fn lengths(
                     values[row].write(match length {
                         Length::Chars => char_count(string, chars) as i32,
                         Length::TrimmedChars => {
-                            char_count(&string[..bpchar_len(string)], chars) as i32
+                            char_count(&string[..trimmed_len(string)], chars) as i32
                         }
                         Length::Octets => string.len() as i32,
                     });
@@ -490,7 +492,7 @@ pub fn lengths(
 }
 
 /// A piece of a string, by constants, as PostgreSQL's functions of the
-/// names below take it; [`Piece::bounds`] states the rules.
+/// names below take it; [`pieces`] states the rules.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Piece {
     /// `substring(s from start for length)`, to the end without a length.
@@ -514,23 +516,15 @@ pub enum Piece {
 }
 
 impl Piece {
-    /// The byte bounds of the piece of a string, by PostgreSQL's rules. A
-    /// substring from `start` for `length` begins at `max(start, 1)` and
-    /// ends before `start + length`, an overflow running to the end. Left of
-    /// `n < 0` drops the last `-n` characters and right of `n < 0` the first
-    /// `-n`. Characters count from 1, and a trim drops the spaces at the
-    /// right, at the left or at both ends.
-    ///
-    /// # Errors
-    ///
-    /// A substring of negative length.
+    /// The byte bounds of the piece of a string, by the rules of
+    /// [`pieces`]; an error for a substring of negative length.
     #[inline(always)]
-    pub fn bounds(self, string: &[u8], chars: Chars) -> Result<(usize, usize), TextError> {
+    fn bounds(self, string: &[u8], chars: Chars) -> Result<(usize, usize), TextError> {
         let (skip, take) = match self {
-            Self::TrimEnd => return Ok((0, bpchar_len(string))),
+            Self::TrimEnd => return Ok((0, trimmed_len(string))),
             Self::TrimStart | Self::TrimBoth => {
                 let to = if self == Self::TrimBoth {
-                    bpchar_len(string)
+                    trimmed_len(string)
                 } else {
                     string.len()
                 };
@@ -584,8 +578,14 @@ pub struct Bounds<'a> {
 }
 
 /// The bounds of a piece of the selected rows' strings, by PostgreSQL's
-/// rules, as [`Piece::bounds`] states them. The bounds of the
-/// rows outside `non_nulls` and of those in `rest` are not written.
+/// rules. Characters count from 1. A substring from `start` for `length`
+/// begins at `max(start, 1)` and ends before `start + length`, an overflow
+/// running to the end. Left of `n < 0` drops the last `-n` characters and
+/// right of `n < 0` the first `-n`. A trim drops the spaces at the end, at
+/// the start or at both.
+///
+/// The bounds of the rows outside `non_nulls` and of those in `rest` are
+/// not written.
 ///
 /// # Errors
 ///
@@ -741,8 +741,8 @@ mod tests {
         assert_eq!(char_offset(s, 3, Chars::Bytes), 3);
         // A string cut inside a character stops at its end.
         assert_eq!(char_offset(&s[..2], 2, Chars::Utf8), 2);
-        assert_eq!(bpchar_len(b"ab  "), 2);
-        assert_eq!(bpchar_len(b"   "), 0);
+        assert_eq!(trimmed_len(b"ab  "), 2);
+        assert_eq!(trimmed_len(b"   "), 0);
     }
 
     #[test]
@@ -750,10 +750,10 @@ mod tests {
         let values: [&[u8]; 9] = [b"", b" ", b"  ", b"a", b"a ", b"a  ", b"ab", b"ab ", b"a b"];
         for value in values {
             for constant in values {
-                let trimmed = &constant[..bpchar_len(constant)];
+                let trimmed = &constant[..trimmed_len(constant)];
                 assert_eq!(
                     bpchar_equals_trimmed(value, trimmed),
-                    value[..bpchar_len(value)] == *trimmed,
+                    value[..trimmed_len(value)] == *trimmed,
                     "{value:?} = {constant:?}"
                 );
             }

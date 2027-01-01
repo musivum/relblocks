@@ -15,9 +15,7 @@ use proptest::sample::select;
 use std::mem::MaybeUninit;
 
 use edgecases::{edge, property};
-use relkernels::text::{
-    self, Bounds, Chars, Length, Like, Piece, Strings, Text, char_count, lengths, like,
-};
+use relkernels::text::{self, Bounds, Chars, Length, Like, Piece, Strings, Text, lengths, like};
 use relkernels::{RowMask, RowMaskView};
 
 /// Rows of strings for the batch functions: a NULL in every seventh, a
@@ -323,20 +321,58 @@ fn strings() -> impl Strategy<Value = String> {
     vec(select(vec![" ", "a", "é", "€", "𝄞"]), 0..12).prop_map(|chars| chars.concat())
 }
 
+/// A piece of one string, by a batch of one row.
+fn piece_of(piece: Piece, string: &str) -> Result<String> {
+    let (mut starts, mut sizes) = ([MaybeUninit::uninit()], [MaybeUninit::uninit()]);
+    let (mut non_nulls, mut rest) = ([0], [0]);
+    text::pieces(
+        piece,
+        Chars::Utf8,
+        &Scalar(string.into()),
+        RowMaskView::try_new(1, &[1])?,
+        &mut Bounds {
+            starts: &mut starts,
+            lengths: &mut sizes,
+            non_nulls: RowMask::try_new(1, &mut non_nulls)?,
+            rest: RowMask::try_new(1, &mut rest)?,
+        },
+    )?;
+    assert_eq!((non_nulls, rest), ([1], [0]));
+    // SAFETY: the row is not NULL and its string was in place, so its
+    // bounds were written.
+    let (from, size) = unsafe { (starts[0].assume_init(), sizes[0].assume_init()) };
+    Ok(string[from as usize..(from + size) as usize].to_owned())
+}
+
+/// The characters of one string, by a batch of one row.
+fn characters(string: &str) -> Result<i32> {
+    let mut count = [MaybeUninit::uninit()];
+    let (mut non_nulls, mut rest) = ([0], [0]);
+    lengths(
+        Length::Chars,
+        Chars::Utf8,
+        &Scalar(string.into()),
+        RowMaskView::try_new(1, &[1])?,
+        &mut count,
+        &mut RowMask::try_new(1, &mut non_nulls)?,
+        &mut RowMask::try_new(1, &mut rest)?,
+    )?;
+    assert_eq!((non_nulls, rest), ([1], [0]));
+    // SAFETY: the row is not NULL and its string was in place, so its
+    // length was written.
+    Ok(unsafe { count[0].assume_init() })
+}
+
 #[test]
 fn pieces_match_the_characters() {
     property(vec((pieces(), strings()), 0..64), |cases| -> Result<()> {
         for (piece, string) in cases {
-            let (from, to) = piece.bounds(string.as_bytes(), Chars::Utf8)?;
             assert_eq!(
-                &string.as_bytes()[from..to],
-                piece_reference(piece, &string).as_bytes(),
+                piece_of(piece, &string)?,
+                piece_reference(piece, &string),
                 "{piece:?} {string:?}"
             );
-            assert_eq!(
-                char_count(string.as_bytes(), Chars::Utf8),
-                string.chars().count() as i64
-            );
+            assert_eq!(characters(&string)?, string.chars().count() as i32);
         }
         Ok(())
     });
