@@ -71,11 +71,11 @@
 
 /// Selected rows in the first multi-row word from which whole-word kernels
 /// pay for the call, for every width: on an M5 Pro an i32 word costs 19
-/// cycles dense and 27 cycles Datum, an i64 word 24 and 29,
+/// cycles dense and 27 cycles in slots, an i64 word 24 and 29,
 /// against about 2.4 to 2.5 cycles per selected row on the row path. On an
 /// Intel Core i5-1038NG7 with AVX2, words of 8 rows taken whole gain on the
 /// filters, the hashes, the cast and `count`, and lose on the sums, `min`
-/// and `max`, the arithmetic by a constant, the compare of Datum columns
+/// and `max`, the arithmetic by a constant, the compare of columns of slots
 /// and the sets of 16 and 64 keys, by up to 2.5 times the cycles, so
 /// x86-64 keeps 12.
 pub(crate) const BULK_MIN_ROWS: u32 = 12;

@@ -25,14 +25,14 @@ impl IntLane for i32 {
     const MAX: i32 = i32::MAX;
 
     #[inline(always)]
-    fn from_datum(word: u64) -> i32 {
+    fn from_slot(word: u64) -> i32 {
         word as i32
     }
 
     fn side(set: Self::Compares, block: WordBlock<'_, Self>) -> (Side<'_>, u64) {
         match block {
             WordBlock::Dense { values, non_nulls } => (Side::Dense(values), non_nulls),
-            WordBlock::Slots { values, nulls } => (Side::Datum(values), set.non_null_bits(nulls)),
+            WordBlock::Slots { values, nulls } => (Side::Slots(values), set.non_null_bits(nulls)),
         }
     }
 
@@ -48,7 +48,7 @@ impl IntLane for i32 {
                 crate::simd::filter_dense(simd, values, scalar, op) & non_nulls
             }
             WordBlock::Slots { values, nulls } => {
-                crate::simd::filter_datum(simd, values, nulls, scalar, op)
+                crate::simd::filter_slots(simd, values, nulls, scalar, op)
             }
         }
     }
@@ -58,7 +58,7 @@ impl IntLane for i32 {
         let mask = crate::int::present(simd, &block, selected);
         let least = match block {
             WordBlock::Dense { values, .. } => crate::simd::min_dense(simd, values, mask),
-            WordBlock::Slots { values, .. } => crate::simd::min_datum(simd, values, mask),
+            WordBlock::Slots { values, .. } => crate::simd::min_slots(simd, values, mask),
         };
         (simd.count_bits(mask), least)
     }
@@ -68,7 +68,7 @@ impl IntLane for i32 {
         let mask = crate::int::present(simd, &block, selected);
         let greatest = match block {
             WordBlock::Dense { values, .. } => crate::simd::max_dense(simd, values, mask),
-            WordBlock::Slots { values, .. } => crate::simd::max_datum(simd, values, mask),
+            WordBlock::Slots { values, .. } => crate::simd::max_slots(simd, values, mask),
         };
         (simd.count_bits(mask), greatest)
     }
@@ -153,15 +153,9 @@ impl IntLane for i32 {
         // lane past 16 bits with an overflow; a division by
         // a prepared divisor, of magnitude two or more, cannot leave it.
         let overflow = match (op, divisor) {
-            (ArithOp::Add, _) if G::NARROW => {
-                crate::simd::add_smallint(simd, lhs, rhs, present, out)
-            }
-            (ArithOp::Sub, _) if G::NARROW => {
-                crate::simd::sub_smallint(simd, lhs, rhs, present, out)
-            }
-            (ArithOp::Mul, _) if G::NARROW => {
-                crate::simd::mul_smallint(simd, lhs, rhs, present, out)
-            }
+            (ArithOp::Add, _) if G::NARROW => crate::simd::add_int16(simd, lhs, rhs, present, out),
+            (ArithOp::Sub, _) if G::NARROW => crate::simd::sub_int16(simd, lhs, rhs, present, out),
+            (ArithOp::Mul, _) if G::NARROW => crate::simd::mul_int16(simd, lhs, rhs, present, out),
             (ArithOp::Add, _) => crate::simd::add(simd, lhs, rhs, present, out),
             (ArithOp::Sub, _) => crate::simd::sub(simd, lhs, rhs, present, out),
             (ArithOp::Mul, _) => crate::simd::mul(simd, lhs, rhs, present, out),

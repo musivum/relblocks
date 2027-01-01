@@ -24,7 +24,7 @@ pub(crate) use arith::{Evaluate, arith_columns, arith_scalar, arith_scalar_left}
 pub(crate) use compare::compare_columns;
 pub(crate) use filter::filter;
 pub(crate) use hash::{hash, hash_next};
-pub(crate) use range::{Own, Range, Smallint};
+pub(crate) use range::{Int16, Own, Range};
 
 use crate::WordBlock;
 
@@ -41,7 +41,7 @@ use crate::simd::Vectors;
 #[cfg_attr(not(all(target_arch = "aarch64", not(miri))), allow(dead_code))]
 pub(crate) enum Side<'a, T> {
     Dense(&'a [T; 64]),
-    Datum(&'a [u64; 64]),
+    Slots(&'a [u64; 64]),
     Scalar(T),
 }
 
@@ -52,7 +52,7 @@ impl<T: IntLane> Side<'_, T> {
     pub(crate) fn lane(self, lane: usize) -> T {
         match self {
             Self::Dense(values) => values[lane],
-            Self::Datum(values) => T::from_datum(values[lane]),
+            Self::Slots(values) => T::from_slot(values[lane]),
             Self::Scalar(value) => value,
         }
     }
@@ -128,7 +128,7 @@ pub(crate) trait IntLane: Copy + Ord + core::fmt::Debug + 'static {
     /// The value a word of 64 bits holds: its low 32 bits for `i32`,
     /// the whole word for `i64`.
     #[cfg_attr(not(all(target_arch = "aarch64", not(miri))), allow(dead_code))]
-    fn from_datum(word: u64) -> Self;
+    fn from_slot(word: u64) -> Self;
 
     /// A whole word of a column as an operand, with its non-NULL rows.
     /// Implemented for each width, not generically, so that it is one

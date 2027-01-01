@@ -14,22 +14,22 @@ pub fn filter_dense(simd: Simd, values: &[i32; 64], scalar: i32, op: CompareOp) 
     unsafe { dense(simd, values, scalar, op) }
 }
 
-/// Rows of a Datum block whose i32 value satisfies `value op scalar` and
+/// Rows of a block of slots whose i32 value satisfies `value op scalar` and
 /// whose flag is not NULL, as bits in row order.
 #[inline]
-pub fn filter_datum(
+pub fn filter_slots(
     simd: Simd,
     values: &[u64; 64],
-    isnull: &[bool; 64],
+    nulls: &[bool; 64],
     scalar: i32,
     op: CompareOp,
 ) -> u64 {
     // SAFETY: as in filter_dense.
-    unsafe { datum(simd, values, isnull, scalar, op) }
+    unsafe { slots(simd, values, nulls, scalar, op) }
 }
 
 /// The lanes where `left op right` over two whole-word sides of columns:
-/// dense or Datum storage, the two in any combination.
+/// dense or in slots, the two in any combination.
 #[inline]
 pub fn compare_sides(simd: Simd, left: Side<'_>, right: Side<'_>, op: CompareOp) -> u64 {
     // SAFETY: as in filter_dense, for `sides`.
@@ -61,14 +61,14 @@ unsafe fn dense(simd: Simd, values: &[i32; 64], scalar: i32, op: CompareOp) -> u
     all(target_arch = "x86_64", not(miri)),
     target_feature(enable = "avx2")
 )]
-unsafe fn datum(
+unsafe fn slots(
     simd: Simd,
     values: &[u64; 64],
-    isnull: &[bool; 64],
+    nulls: &[bool; 64],
     scalar: i32,
     op: CompareOp,
 ) -> u64 {
-    datum_word(simd, values, isnull, scalar, op)
+    slots_word(simd, values, nulls, scalar, op)
 }
 
 #[cfg_attr(
@@ -90,17 +90,17 @@ fn dense_word<V: Vectors>(v: V, values: &[i32; 64], scalar: i32, op: CompareOp) 
 }
 
 #[inline(always)]
-fn datum_word<V: Vectors>(
+fn slots_word<V: Vectors>(
     v: V,
     values: &[u64; 64],
-    isnull: &[bool; 64],
+    nulls: &[bool; 64],
     scalar: i32,
     op: CompareOp,
 ) -> u64 {
     // SAFETY: as in dense_word.
     pack(v, op, scalar, |group| unsafe {
-        v.load_datums(values, group)
-    }) & v.non_null_bits(isnull)
+        v.load_slots(values, group)
+    }) & v.non_null_bits(nulls)
 }
 
 #[inline(always)]
@@ -108,9 +108,9 @@ fn sides_word<V: Vectors>(v: V, left: Side<'_>, right: Side<'_>, op: CompareOp) 
     // One instance per storage pair, so that the loaders fold into the loop.
     match (left, right) {
         (Side::Dense(_), Side::Dense(_))
-        | (Side::Dense(_), Side::Datum(_))
-        | (Side::Datum(_), Side::Dense(_))
-        | (Side::Datum(_), Side::Datum(_)) => {
+        | (Side::Dense(_), Side::Slots(_))
+        | (Side::Slots(_), Side::Dense(_))
+        | (Side::Slots(_), Side::Slots(_)) => {
             pack_pairs(v, op, side_loader(v, left), side_loader(v, right))
         }
         _ => unreachable!("a scalar side"),
@@ -124,8 +124,8 @@ fn side_loader<V: Vectors>(v: V, side: Side<'_>) -> impl Fn(usize) -> V::I32 + '
         // SAFETY: `pack` asks for the groups of a word only, which lie
         // within the 64 rows of the side.
         Side::Dense(values) => unsafe { v.load(values, group) },
-        // SAFETY: as above, for the loader of Datum words.
-        Side::Datum(values) => unsafe { v.load_datums(values, group) },
+        // SAFETY: as above, for the loader of slots.
+        Side::Slots(values) => unsafe { v.load_slots(values, group) },
         Side::Scalar(_) => unreachable!("a scalar side"),
     }
 }

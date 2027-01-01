@@ -6,7 +6,7 @@
 //! NULL and unselected lanes thus get initialized placeholders and never
 //! raise. Neither set multiplies 64-bit lanes, so the multiplications and
 //! divisions of a word stay in the caller's lane loop. A word is `64 /
-//! LANES64` vectors, loaded alike from dense storage and from Datums,
+//! LANES64` vectors, loaded alike from dense storage and from slots,
 //! which hold an i64 whole.
 
 // Under Miri no set runs, so the tokens have no values, and the code that
@@ -107,7 +107,7 @@ fn dense<V: Vectors>(v: V, values: &[i64; 64]) -> impl Fn(usize) -> V::I64 + '_ 
     move |index| unsafe { v.load64(values, index) }
 }
 
-/// A loader of the vectors of a Datum block: a Datum holding an i64 is
+/// A loader of the vectors of a block of slots: a slot holding an i64 is
 /// its bits.
 #[inline]
 #[cfg_attr(
@@ -118,9 +118,9 @@ fn dense<V: Vectors>(v: V, values: &[i64; 64]) -> impl Fn(usize) -> V::I64 + '_ 
     all(target_arch = "x86_64", not(miri)),
     target_feature(enable = "avx2")
 )]
-fn datum<V: Vectors>(v: V, values: &[u64; 64]) -> impl Fn(usize) -> V::I64 + '_ {
+fn slots<V: Vectors>(v: V, values: &[u64; 64]) -> impl Fn(usize) -> V::I64 + '_ {
     // SAFETY: as in `dense`.
-    move |index| unsafe { v.load_datums64(values, index) }
+    move |index| unsafe { v.load_slots64(values, index) }
 }
 
 #[inline]
@@ -157,13 +157,13 @@ fn dispatch<V: Vectors>(
 ) -> bool {
     match (lhs, rhs) {
         (Side::Dense(a), Side::Dense(b)) => apply(v, mask, out, &op, dense(v, a), dense(v, b)),
-        (Side::Dense(a), Side::Datum(b)) => apply(v, mask, out, &op, dense(v, a), datum(v, b)),
+        (Side::Dense(a), Side::Slots(b)) => apply(v, mask, out, &op, dense(v, a), slots(v, b)),
         (Side::Dense(a), Side::Scalar(b)) => apply(v, mask, out, &op, dense(v, a), scalar(v, b)),
-        (Side::Datum(a), Side::Dense(b)) => apply(v, mask, out, &op, datum(v, a), dense(v, b)),
-        (Side::Datum(a), Side::Datum(b)) => apply(v, mask, out, &op, datum(v, a), datum(v, b)),
-        (Side::Datum(a), Side::Scalar(b)) => apply(v, mask, out, &op, datum(v, a), scalar(v, b)),
+        (Side::Slots(a), Side::Dense(b)) => apply(v, mask, out, &op, slots(v, a), dense(v, b)),
+        (Side::Slots(a), Side::Slots(b)) => apply(v, mask, out, &op, slots(v, a), slots(v, b)),
+        (Side::Slots(a), Side::Scalar(b)) => apply(v, mask, out, &op, slots(v, a), scalar(v, b)),
         (Side::Scalar(a), Side::Dense(b)) => apply(v, mask, out, &op, scalar(v, a), dense(v, b)),
-        (Side::Scalar(a), Side::Datum(b)) => apply(v, mask, out, &op, scalar(v, a), datum(v, b)),
+        (Side::Scalar(a), Side::Slots(b)) => apply(v, mask, out, &op, scalar(v, a), slots(v, b)),
         (Side::Scalar(_), Side::Scalar(_)) => unreachable!("two scalar operands"),
     }
 }

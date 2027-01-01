@@ -106,7 +106,7 @@ impl SetValue for i32 {
                 (simd::set_dense(simd, values, keys), non_nulls)
             }
             WordBlock::Slots { values, nulls } => (
-                simd::set_datum(simd, values, keys),
+                simd::set_slots(simd, values, keys),
                 simd.non_null_bits(nulls),
             ),
         }
@@ -123,7 +123,7 @@ impl SetValue for i64 {
                 (simd::set_dense64(simd, values, keys), non_nulls)
             }
             WordBlock::Slots { values, nulls } => (
-                simd::set_datum64(simd, values, keys),
+                simd::set_slots64(simd, values, keys),
                 simd.non_null_bits(nulls),
             ),
         }
@@ -271,19 +271,19 @@ mod tests {
 
     /// Values in words of 64 bits, whose high half beside an i32 holds
     /// garbage, as it may.
-    struct Datums<T> {
+    struct SlotColumn<T> {
         values: Vec<u64>,
-        isnull: Vec<bool>,
+        nulls: Vec<bool>,
         value: std::marker::PhantomData<T>,
     }
 
-    impl<T: FromWord> ColumnReader for Datums<T> {
+    impl<T: FromWord> ColumnReader for SlotColumn<T> {
         type Value = T;
         fn nrows(&self) -> usize {
             self.values.len()
         }
         fn get(&self, row: usize) -> Result<Option<T>> {
-            Ok((!self.isnull[row]).then(|| T::from_word(self.values[row])))
+            Ok((!self.nulls[row]).then(|| T::from_word(self.values[row])))
         }
         fn word_values(
             &self,
@@ -296,7 +296,7 @@ mod tests {
                     let row = word_index * 64 + bit;
                     (
                         row,
-                        (!self.isnull[row]).then(|| T::from_word(self.values[row])),
+                        (!self.nulls[row]).then(|| T::from_word(self.values[row])),
                     )
                 }))
         }
@@ -304,7 +304,7 @@ mod tests {
             let base = word_index * 64;
             (base + 64 <= self.values.len()).then(|| WordBlock::Slots {
                 values: self.values[base..base + 64].try_into().unwrap(),
-                nulls: self.isnull[base..base + 64].try_into().unwrap(),
+                nulls: self.nulls[base..base + 64].try_into().unwrap(),
             })
         }
     }
@@ -351,8 +351,8 @@ mod tests {
         let non_nulls = RowMaskView::try_new(nrows, &non_null_words).unwrap();
         let narrow_column = ColumnView::try_new(&dense, Some(non_nulls)).unwrap();
         let wide_column = ColumnView::try_new(&wide, Some(non_nulls)).unwrap();
-        let isnull: Vec<bool> = values.iter().map(Option::is_none).collect();
-        let datums = Datums::<i32> {
+        let nulls: Vec<bool> = values.iter().map(Option::is_none).collect();
+        let slots = SlotColumn::<i32> {
             values: values
                 .iter()
                 .enumerate()
@@ -360,15 +360,15 @@ mod tests {
                     u64::from(value.unwrap_or(-5) as i32 as u32) | ((row as u64) << 40)
                 })
                 .collect(),
-            isnull: isnull.clone(),
+            nulls: nulls.clone(),
             value: std::marker::PhantomData,
         };
-        let wide_datums = Datums::<i64> {
+        let wide_slots = SlotColumn::<i64> {
             values: values
                 .iter()
                 .map(|value| value.unwrap_or(7) as u64)
                 .collect(),
-            isnull,
+            nulls,
             value: std::marker::PhantomData,
         };
         let mut selected = vec![u64::MAX, 0, 0, 0, 0];
@@ -425,16 +425,16 @@ mod tests {
             });
             check("dense", &found, &present);
             let (found, present) =
-                run(&|found, present| in_set(&narrow, &datums, rows, found, present).unwrap());
-            check("datum", &found, &present);
+                run(&|found, present| in_set(&narrow, &slots, rows, found, present).unwrap());
+            check("slots", &found, &present);
             let (found, present) = run(&|found, present| {
                 in_set(&KeySet::new(keys), &wide_column, rows, found, present).unwrap()
             });
             check("wide", &found, &present);
             let (found, present) = run(&|found, present| {
-                in_set(&KeySet::new(keys), &wide_datums, rows, found, present).unwrap()
+                in_set(&KeySet::new(keys), &wide_slots, rows, found, present).unwrap()
             });
-            check("wide datum", &found, &present);
+            check("wide slots", &found, &present);
             let (found, present) = run(&|found, present| {
                 in_set(&narrow, &ByRow(&narrow_column), rows, found, present).unwrap()
             });

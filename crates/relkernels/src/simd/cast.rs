@@ -21,11 +21,11 @@ pub fn widen_dense(simd: Simd, values: &[i32; 64], out: &mut [MaybeUninit<i64>; 
     unsafe { widen_dense_lanes(simd, values, out) }
 }
 
-/// The i32 values of a Datum block widened into `out`.
+/// The i32 values of a block of slots widened into `out`.
 #[inline]
-pub fn widen_datum(simd: Simd, values: &[u64; 64], out: &mut [MaybeUninit<i64>; 64]) {
-    // SAFETY: as in widen_dense, for `widen_datum_lanes`.
-    unsafe { widen_datum_lanes(simd, values, out) }
+pub fn widen_slots(simd: Simd, values: &[u64; 64], out: &mut [MaybeUninit<i64>; 64]) {
+    // SAFETY: as in widen_dense, for `widen_slots_lanes`.
+    unsafe { widen_slots_lanes(simd, values, out) }
 }
 
 // The functions compiled for the vector set of the target, into which the
@@ -54,9 +54,9 @@ unsafe fn widen_dense_lanes(simd: Simd, values: &[i32; 64], out: &mut [MaybeUnin
     all(target_arch = "x86_64", not(miri)),
     target_feature(enable = "avx2")
 )]
-unsafe fn widen_datum_lanes(simd: Simd, values: &[u64; 64], out: &mut [MaybeUninit<i64>; 64]) {
+unsafe fn widen_slots_lanes(simd: Simd, values: &[u64; 64], out: &mut [MaybeUninit<i64>; 64]) {
     // SAFETY: as in widen_dense_lanes.
-    let load = |group: usize| unsafe { simd.load_datums(values, group) };
+    let load = |group: usize| unsafe { simd.load_slots(values, group) };
     store(simd, out, load);
 }
 

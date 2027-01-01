@@ -330,7 +330,7 @@ fn filter_rows(
 /// has none: the first bytes compared, and only when they are equal
 /// the rest looked at for spaces.
 #[inline(always)]
-fn bpchar_equals_trimmed(value: &[u8], trimmed: &[u8]) -> bool {
+fn equals_trimmed(value: &[u8], trimmed: &[u8]) -> bool {
     value.len() >= trimmed.len()
         && value[..trimmed.len()] == *trimmed
         && value[trimmed.len()..].iter().all(|&byte| byte == b' ')
@@ -339,7 +339,7 @@ fn bpchar_equals_trimmed(value: &[u8], trimmed: &[u8]) -> bool {
 /// A `char(n)` column's equality (`equal`) or inequality with a scalar, the
 /// scalar's trailing spaces counted off once for the call.
 #[inline(always)]
-fn compare_bpchar_constant(
+fn compare_trimmed_constant(
     equal: bool,
     column: &impl Strings,
     constant: &[u8],
@@ -349,7 +349,7 @@ fn compare_bpchar_constant(
     let trimmed = &constant[..trimmed_len(constant)];
     filter_rows(rows, rest, |row| match column.get(row) {
         Text::Null => None,
-        Text::Bytes(value) => Some(Some(bpchar_equals_trimmed(value, trimmed) == equal)),
+        Text::Bytes(value) => Some(Some(equals_trimmed(value, trimmed) == equal)),
         Text::Other => Some(None),
     })
 }
@@ -382,10 +382,10 @@ pub fn compare(
     let ignore = spaces == TrailingSpaces::Ignore;
     if ignore {
         if let Some(constant) = right.constant() {
-            return compare_bpchar_constant(equal, left, constant, rows, rest);
+            return compare_trimmed_constant(equal, left, constant, rows, rest);
         }
         if let Some(constant) = left.constant() {
-            return compare_bpchar_constant(equal, right, constant, rows, rest);
+            return compare_trimmed_constant(equal, right, constant, rows, rest);
         }
     }
     filter_rows(rows, rest, |row| match (left.get(row), right.get(row)) {
@@ -757,13 +757,13 @@ mod tests {
     }
 
     #[test]
-    fn a_trimmed_bpchar_compares_as_its_trimmed_bytes() {
+    fn a_string_without_trailing_spaces_compares_as_its_trimmed_bytes() {
         let values: [&[u8]; 9] = [b"", b" ", b"  ", b"a", b"a ", b"a  ", b"ab", b"ab ", b"a b"];
         for value in values {
             for constant in values {
                 let trimmed = &constant[..trimmed_len(constant)];
                 assert_eq!(
-                    bpchar_equals_trimmed(value, trimmed),
+                    equals_trimmed(value, trimmed),
                     value[..trimmed_len(value)] == *trimmed,
                     "{value:?} = {constant:?}"
                 );

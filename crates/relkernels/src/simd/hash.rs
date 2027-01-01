@@ -142,9 +142,9 @@ fn transform<V: Vectors>(
             let load = |group: usize| unsafe { v.load(values, group) };
             groups(v, load, non_nulls, out, f)
         }
-        Side::Datum(values) => {
+        Side::Slots(values) => {
             // SAFETY: as above.
-            let load = |group: usize| unsafe { v.load_datums(values, group) };
+            let load = |group: usize| unsafe { v.load_slots(values, group) };
             groups(v, load, non_nulls, out, f)
         }
         Side::Scalar(_) => unreachable!("a scalar key"),
@@ -238,7 +238,7 @@ mod tests {
         let Some(simd) = Simd::get() else {
             return;
         };
-        let datums = dense.map(|key| i64::from(key) as u64);
+        let slots = dense.map(|key| i64::from(key) as u64);
         let expected_hash = dense.map(|key| fmix32(key as u32));
         let expected_hash_nulls: [u32; 64] = std::array::from_fn(|lane| {
             if non_nulls & (1 << lane) != 0 {
@@ -251,7 +251,7 @@ mod tests {
             std::array::from_fn(|lane| hash_combine(previous[lane], expected_hash[lane]));
         let expected_combine_nulls: [u32; 64] =
             std::array::from_fn(|lane| hash_combine(previous[lane], expected_hash_nulls[lane]));
-        for keys in [Side::Dense(&dense), Side::Datum(&datums)] {
+        for keys in [Side::Dense(&dense), Side::Slots(&slots)] {
             let mut out = [0; 64];
             hash(simd, keys, &mut out);
             assert_eq!(out, expected_hash);

@@ -234,7 +234,7 @@ mod bulk {
                 selected & non_nulls
             }
             WordBlock::Slots { values, nulls } => {
-                simd::widen_datum(set, values, out);
+                simd::widen_slots(set, values, out);
                 selected & set.non_null_bits(nulls)
             }
         }

@@ -31,9 +31,9 @@ impl<T> Range<T> for Own {
 }
 
 /// The range of i16, of i32 lanes.
-pub(crate) struct Smallint;
+pub(crate) struct Int16;
 
-impl Range<i32> for Smallint {
+impl Range<i32> for Int16 {
     const NARROW: bool = true;
 
     #[inline(always)]

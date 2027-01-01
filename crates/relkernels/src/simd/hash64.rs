@@ -2,7 +2,7 @@
 //! `int64::fold` folds it, then hashed and combined as the i32
 //! lanes of [`super::hash`].
 //!
-//! Dense i64 storage and Datum storage are the same eight bytes per row,
+//! Dense i64 storage and slots are the same eight bytes per row,
 //! so one loader serves both: a group's keys are two vectors of i64
 //! lanes, split into their low and high halves, and the fold is
 //! `low ^ high ^ (high >> 31)` with an arithmetic shift, the high half
@@ -85,14 +85,14 @@ unsafe fn combine_lanes(simd: Simd, keys: Side<'_>, non_nulls: Option<u64>, out:
     )
 }
 
-/// The 64 eight-byte words of a block, dense or Datum alike.
+/// The 64 eight-byte words of a block, dense or slots alike.
 #[inline(always)]
 fn words(keys: Side<'_>) -> &[u64; 64] {
     match keys {
         // SAFETY: `[i64; 64]` and `[u64; 64]` have the same size and
         // alignment, and every bit pattern is valid for both.
         Side::Dense(values) => unsafe { &*values.as_ptr().cast::<[u64; 64]>() },
-        Side::Datum(values) => values,
+        Side::Slots(values) => values,
         Side::Scalar(_) => unreachable!("a scalar key"),
     }
 }
@@ -114,8 +114,8 @@ fn folded<V: Vectors>(v: V, words: &[u64; 64]) -> impl Fn(usize) -> V::I32 + '_ 
         // `64 / LANES64`.
         let (low, high) = unsafe {
             v.halves(
-                v.load_datums64(words, group * 2),
-                v.load_datums64(words, group * 2 + 1),
+                v.load_slots64(words, group * 2),
+                v.load_slots64(words, group * 2 + 1),
             )
         };
         v.xor(low, v.xor(high, v.sar::<31>(high)))
@@ -150,7 +150,7 @@ mod tests {
         let Some(simd) = Simd::get() else {
             return;
         };
-        for side in [Side::Dense(&keys), Side::Datum(&words)] {
+        for side in [Side::Dense(&keys), Side::Slots(&words)] {
             let mut out = [0; 64];
             hash64(simd, side, &mut out);
             assert_eq!(out, keys.map(|key| fmix32(fold(key))));
