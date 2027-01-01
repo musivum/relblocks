@@ -24,5 +24,5 @@ name in its text Rust's type whose range the result passes.
   "i16 out of range", "i32 out of range", "i64 out of range" and
   "division by zero"
 - **Verified by:**
-  `crates/relkernels/tests/arith.rs::semantics_follow_postgresql_int4`;
+  `crates/relkernels/tests/arith.rs::semantics_follow_postgresql_i32`;
   `crates/relkernels/tests/source.rs::an_error_of_arithmetic_fails_the_call_with_its_text`

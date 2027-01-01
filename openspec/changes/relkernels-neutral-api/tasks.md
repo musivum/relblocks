@@ -49,7 +49,7 @@ pattern matches, as the design says.
 
 - [x] 3.1 The private functions and types of `crates/relkernels/src/`,
       and `smallint` in `openspec/roadmap.md`. Check: as in section 2
-- [ ] 3.2 The names of the tests and of `crates/relkernels/tests/datums.rs`,
+- [x] 3.2 The names of the tests and of `crates/relkernels/tests/datums.rs`,
       and the scenarios of the spec that name them. Check: as in
       section 2
 

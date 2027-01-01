@@ -30,7 +30,7 @@ const OPS: [ArithOp; 5] = [
 /// What an untouched result slot holds.
 const SENTINEL: i32 = 0x5EED;
 
-/// PostgreSQL's smallint operators (`int2pl` … `int2mod`) on i16.
+/// PostgreSQL's operators of 16-bit integers (`int2pl` … `int2mod`).
 fn model(op: ArithOp, a: i32, b: i32) -> Result<i32, ArithmeticError> {
     let (a, b) = (i16::try_from(a).unwrap(), i16::try_from(b).unwrap());
     let result = match op {
@@ -144,8 +144,8 @@ fn check(
     }
 }
 
-/// A smallint leaning to the edges of the range and of the operations.
-fn smallint_value() -> BoxedStrategy<i32> {
+/// An i16 leaning to the edges of the range and of the operations.
+fn int16_value() -> BoxedStrategy<i32> {
     let edges = prop::sample::select(vec![
         -32768, -32767, -256, -2, -1, 0, 1, 2, 181, 32766, 32767,
     ]);
@@ -169,11 +169,11 @@ fn batches() -> impl Strategy<Value = Batch> {
         .prop_flat_map(|nrows| {
             (
                 flags(nrows),
-                prop::collection::vec(smallint_value(), nrows),
+                prop::collection::vec(int16_value(), nrows),
                 flags(nrows),
-                prop::collection::vec(smallint_value(), nrows),
+                prop::collection::vec(int16_value(), nrows),
                 flags(nrows),
-                smallint_value(),
+                int16_value(),
             )
         })
         .prop_map(
@@ -293,7 +293,7 @@ fn the_first_failing_row_gives_its_error() {
             range
         );
         assert_eq!(first_error(ArithOp::Div, left(&left_zero), row_path), zero);
-        // By a scalar -1, the least smallint at row 4; % -1 is 0.
+        // By a scalar -1, the least i16 at row 4; % -1 is 0.
         let least = word(&[(4, -32768)]);
         let least = ColumnView::try_new(&least, None).unwrap();
         assert_eq!(
@@ -343,13 +343,13 @@ fn a_whole_word_past_the_range_fails_and_absent_lanes_do_not() {
     assert!(out[..127].iter().all(|&value| value == 2));
 }
 
-/// The cast to smallint is `x + 0` over any i32: a value past the smallint
+/// The cast to i16 is `x + 0` over any i32: a value past the i16
 /// range at either end, and the i32 extremes, fail; the edges of the
 /// range pass; a bad value in a NULL or unselected row does not fail; on
 /// the whole-word path and the row path, at a row of the first word and of
 /// the tail.
 #[test]
-fn the_cast_is_x_plus_zero_over_any_int4() {
+fn the_cast_is_x_plus_zero_over_any_i32() {
     let nrows = 70;
     for (value, fits) in [
         (32767, true),

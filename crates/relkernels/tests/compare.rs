@@ -182,12 +182,12 @@ fn comparisons_match_the_model_and_the_row_path<T: Width>() {
 }
 
 #[test]
-fn comparisons_match_the_model_and_the_row_path_int4() {
+fn comparisons_match_the_model_and_the_row_path_i32() {
     comparisons_match_the_model_and_the_row_path::<i32>();
 }
 
 #[test]
-fn comparisons_match_the_model_and_the_row_path_int8() {
+fn comparisons_match_the_model_and_the_row_path_i64() {
     comparisons_match_the_model_and_the_row_path::<i64>();
 }
 

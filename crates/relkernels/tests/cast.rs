@@ -217,7 +217,7 @@ fn narrowing_matches_the_model() {
             .all(|row| i32::try_from(batch.values[row]).is_ok());
         match outcome {
             Ok((out, present)) => {
-                assert!(fits, "a value past the int4 range was narrowed");
+                assert!(fits, "a value past the i32 range was narrowed");
                 for row in 0..nrows {
                     assert_eq!(
                         present[row / 64] >> (row % 64) & 1 == 1,
@@ -242,7 +242,7 @@ fn narrowing_matches_the_model() {
 }
 
 #[test]
-fn narrowing_keeps_every_int4_value_and_the_nulls() -> Result<()> {
+fn narrowing_keeps_every_i32_value_and_the_nulls() -> Result<()> {
     let nrows = 2 * 64 + 5;
     let edges = [i64::from(i32::MIN), -1, 0, 1, i64::from(i32::MAX)];
     let values: Vec<i64> = (0..nrows).map(|row| edges[row % edges.len()]).collect();
@@ -266,7 +266,7 @@ fn narrowing_keeps_every_int4_value_and_the_nulls() -> Result<()> {
 }
 
 #[test]
-fn narrowing_fails_on_a_selected_value_past_the_int4_range() -> Result<()> {
+fn narrowing_fails_on_a_selected_value_past_the_i32_range() -> Result<()> {
     for past in [
         i64::from(i32::MAX) + 1,
         i64::from(i32::MIN) - 1,

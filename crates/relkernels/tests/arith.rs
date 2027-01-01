@@ -7,7 +7,7 @@
 #![deny(unsafe_code)]
 
 //! i32 and i64 arithmetic: every check is written once over [`Lane`] and
-//! runs for both widths as `<check>_int4` and `<check>_int8`.
+//! runs for both widths as `<check>_i32` and `<check>_i64`.
 
 use std::fmt::{Debug, Display};
 use std::mem::MaybeUninit;
@@ -43,7 +43,7 @@ trait Lane:
     /// Two powers of two whose product is the first one past `MAX`.
     const PRODUCT_PAST_MAX: (Self, Self);
     /// Semantics cases past the i32 range, so that a 32-bit slip shows.
-    const CASES_PAST_INT4: &'static [Case<Self>];
+    const CASES_PAST_I32: &'static [Case<Self>];
     /// The bits of the width.
     const BITS: u32;
 
@@ -115,7 +115,7 @@ impl Lane for i32 {
     const SENTINEL: Self = 0x5a5a_5a5a;
     const OUT_OF_RANGE: ArithmeticError = ArithmeticError::I32OutOfRange;
     const PRODUCT_PAST_MAX: (Self, Self) = (65536, 32768);
-    const CASES_PAST_INT4: &'static [Case<Self>] = &[];
+    const CASES_PAST_I32: &'static [Case<Self>] = &[];
     const BITS: u32 = 32;
     kernels!(int32);
 }
@@ -127,7 +127,7 @@ impl Lane for i64 {
     const OUT_OF_RANGE: ArithmeticError = ArithmeticError::I64OutOfRange;
     const PRODUCT_PAST_MAX: (Self, Self) = (1 << 32, 1 << 31);
     /// A sum and a lane-by-lane product that fit i64 but not i32.
-    const CASES_PAST_INT4: &'static [Case<Self>] = &[
+    const CASES_PAST_I32: &'static [Case<Self>] = &[
         (ArithOp::Add, 1 << 40, 1 << 40, Ok(1 << 41)),
         (ArithOp::Mul, 1 << 31, 1 << 31, Ok(1 << 62)),
     ];
@@ -137,14 +137,14 @@ impl Lane for i64 {
 
 /// Each generic check as a test per width.
 macro_rules! for_both_widths {
-    ($($check:ident: $int4:ident, $int8:ident;)*) => {
+    ($($check:ident: $i32:ident, $i64:ident;)*) => {
         $(
             #[test]
-            fn $int4() -> Result<()> {
+            fn $i32() -> Result<()> {
                 $check::<i32>()
             }
             #[test]
-            fn $int8() -> Result<()> {
+            fn $i64() -> Result<()> {
                 $check::<i64>()
             }
         )*
@@ -153,22 +153,22 @@ macro_rules! for_both_widths {
 
 for_both_widths! {
     semantics_follow_postgresql:
-        semantics_follow_postgresql_int4, semantics_follow_postgresql_int8;
+        semantics_follow_postgresql_i32, semantics_follow_postgresql_i64;
     nulls_propagate_and_unselected_rows_stay_unmarked:
-        nulls_propagate_and_unselected_rows_stay_unmarked_int4,
-        nulls_propagate_and_unselected_rows_stay_unmarked_int8;
+        nulls_propagate_and_unselected_rows_stay_unmarked_i32,
+        nulls_propagate_and_unselected_rows_stay_unmarked_i64;
     every_shape_matches_the_model_on_both_paths:
-        every_shape_matches_the_model_on_both_paths_int4,
-        every_shape_matches_the_model_on_both_paths_int8;
+        every_shape_matches_the_model_on_both_paths_i32,
+        every_shape_matches_the_model_on_both_paths_i64;
     a_null_row_never_fails_whatever_the_other_operand:
-        a_null_row_never_fails_whatever_the_other_operand_int4,
-        a_null_row_never_fails_whatever_the_other_operand_int8;
+        a_null_row_never_fails_whatever_the_other_operand_i32,
+        a_null_row_never_fails_whatever_the_other_operand_i64;
     overflow_in_null_or_unselected_lanes_is_not_an_error:
-        overflow_in_null_or_unselected_lanes_is_not_an_error_int4,
-        overflow_in_null_or_unselected_lanes_is_not_an_error_int8;
+        overflow_in_null_or_unselected_lanes_is_not_an_error_i32,
+        overflow_in_null_or_unselected_lanes_is_not_an_error_i64;
     dimension_errors_come_before_any_mutation:
-        dimension_errors_come_before_any_mutation_int4,
-        dimension_errors_come_before_any_mutation_int8;
+        dimension_errors_come_before_any_mutation_i32,
+        dimension_errors_come_before_any_mutation_i64;
 }
 
 /// The same values without bulk storage: every call takes the row path.
@@ -290,7 +290,7 @@ fn semantics_follow_postgresql<T: Lane>() -> Result<()> {
         (ArithOp::Mod, int(-7), int(2), Ok(int(-1))),
         (ArithOp::Mod, int(7), int(-2), Ok(int(1))),
     ];
-    cases.extend_from_slice(T::CASES_PAST_INT4);
+    cases.extend_from_slice(T::CASES_PAST_I32);
     let rows = RowMaskView::try_new(1, &[1])?;
     for (op, a, b, expected) in cases {
         assert_eq!(model(op, a, b), expected, "model {op:?} {a} {b}");
