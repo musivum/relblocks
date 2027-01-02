@@ -30,7 +30,7 @@ they matched, as the design says.
 
 ## 2. The host
 
-- [ ] 2.1 A change in Tessera removes the six calls and
+- [x] 2.1 A change in Tessera removes the six calls and
       `TessSpillWeights` from its C API, with their lists, layout checks
       and texts, over `relspill` 0.1.0. The table of entry points loses
       fields in its middle, and its version stays 0, as every version of
@@ -43,17 +43,17 @@ they matched, as the design says.
       approves that change there. Check: `make rust-check`, `make
       install` and `make installcheck` on a server with injection
       points, and the check of the specs there
-- [ ] 2.2 This branch moves onto the main branch with the released
+- [x] 2.2 This branch moves onto the main branch with the released
       `relkernels` 0.2.0. A branch of Tessera over it, by a patch of the
       three crates from one checkout in every workspace that uses them,
       with their locks. Check: `cargo metadata --locked`, and as in 2.1
-- [ ] 2.3 The comparison of Tessera's machine code, as the measurement
+- [x] 2.3 The comparison of Tessera's machine code, as the measurement
       plan says. Check: the ids of the runs, and every loop longer than
       the base's with its reason, in the description of the pull request
 
 ## 3. The version and the close
 
-- [ ] 3.1 `relspill` 0.2.0 in its manifest, in the two locks that name it
+- [x] 3.1 `relspill` 0.2.0 in its manifest, in the two locks that name it
       and in the example of `README.md`, and its changelog, in a commit
       that goes before those of section 1. Check: `cargo build
       --locked`; CI's job "Versions against crates.io"; the branch of
