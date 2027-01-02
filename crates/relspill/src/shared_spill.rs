@@ -1350,6 +1350,9 @@ mod tests {
             refused(quiet(|| spill.add_records(0, 1))),
             Rule::PartitionRecords
         );
+        // Past the partitions in force, though nothing is added or read.
+        assert_eq!(refused(quiet(|| spill.add_records(4, 0))), Rule::Partition);
+        assert_eq!(refused(quiet(|| spill.records(4))), Rule::Partition);
         spill.words.store(
             quiet(|| spill.part(1, Field::NextInner)),
             u64::from(u32::MAX),

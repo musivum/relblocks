@@ -421,6 +421,33 @@ fn a_late_participant_catches_up_at_the_outer_side_and_the_probe() {
     );
 }
 
+/// Attached while the elected one sizes the table, it waits, for the size
+/// is not its work; it links with the others, and catches up with the
+/// split before the outer side, where it first needs the partitions.
+#[test]
+fn a_late_participant_waits_at_the_size() {
+    use Action::*;
+    let shared = Shared::new(3, 1 << 20);
+    assert_eq!(shared.spill().split(4), Ok(4));
+    shared.send(1);
+    assert_eq!(
+        alone(&shared, &[1, 1, 1, 1], crate::phases::SIZE),
+        [
+            Attach,
+            ArriveAndWait,
+            Link,
+            ArriveAndWait,
+            Switch { partitions: 4 },
+            Demote(1),
+            Outer,
+            ArriveAndWait,
+            Probe { split: true },
+            ArriveAndDetach,
+            Free
+        ]
+    );
+}
+
 /// A machine that probed a table split into 4, partitions 1, 2 and 3 on
 /// disk, and left it: ready to go round them.
 fn walking(shared: &Shared, params: &Params) -> Build {
@@ -508,6 +535,28 @@ fn the_partitions_on_disk_are_joined_together_alone_or_released() {
     // Its start is 1.
     assert_eq!(steps, [Action::Visit(1), Action::Alone(3), Action::Walked]);
     assert_eq!(wrong(second.step(Event::Next, &none)), Rule::MachineEvent);
+}
+
+/// Each participant goes round every partition on disk, from the one after
+/// the start of the participant before it.
+#[test]
+fn participants_start_their_walks_at_partitions_of_their_own() {
+    let shared = Shared::new(3, 1 << 20);
+    assert_eq!(shared.spill().split(4), Ok(4));
+    for partition in 0..4 {
+        shared.send(partition);
+    }
+    let host = shared.host(&[0, 0, 0, 0]);
+    for visited in [[0, 1, 2, 3], [1, 2, 3, 0], [2, 3, 0, 1], [3, 0, 1, 2]] {
+        let mut build = walking(&shared, &params());
+        let mut event = Event::Next;
+        // With no outer rows, each is passed over for the next.
+        for partition in visited {
+            assert_eq!(build.step(event, &host), Ok(Action::Visit(partition)));
+            event = Event::Visited { outer: false };
+        }
+        assert_eq!(build.step(event, &host), Ok(Action::Walked));
+    }
 }
 
 #[test]
