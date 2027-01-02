@@ -210,6 +210,6 @@ threshold: no loop has more instructions. Nothing is timed.
   links to an item that closed.
 - Tests of the two marks by their letters, and of the marks of 0.1.0
   refused, in `crates/relspill/src/lib.rs` and
-  `crates/relspill/src/set.rs`; CI runs them under Miri in the other
-  order of bytes too.
+  `crates/relspill/src/set/reader.rs`; CI runs them under Miri in the
+  other order of bytes too.
 - The suites of Tessera over the branch.

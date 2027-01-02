@@ -55,7 +55,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        crate: [relhash, relspill]
+        include:
+          - crate: relhash
+            corpus: relhash
+          # Version 0.2.0 changed the marks of the files: the files among
+          # the inputs saved before are refused by their marks.
+          - crate: relspill
+            corpus: relspill-0.2
     env:
       # cargo-fuzz needs a nightly: the one Miri's job pins.
       RUSTUP_TOOLCHAIN: nightly-2026-09-11
@@ -82,8 +88,8 @@ jobs:
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: crates/${{ matrix.crate }}/fuzz/corpus
-          key: fuzz-corpus-${{ matrix.crate }}-${{ github.run_id }}
-          restore-keys: fuzz-corpus-${{ matrix.crate }}-
+          key: fuzz-corpus-${{ matrix.corpus }}-${{ github.run_id }}
+          restore-keys: fuzz-corpus-${{ matrix.corpus }}-
       # The cargo-fuzz installed is built for musl and builds for it
       # unless told: AddressSanitizer needs the host's glibc. An input
       # that runs ten seconds is taken for a call without end. The
@@ -112,7 +118,7 @@ jobs:
         if: always()
         with:
           path: crates/${{ matrix.crate }}/fuzz/corpus
-          key: fuzz-corpus-${{ matrix.crate }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: fuzz-corpus-${{ matrix.corpus }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: The inputs that failed
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

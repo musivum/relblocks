@@ -14,7 +14,7 @@ they matched, as the design says.
       and the crate's page follow. Check: `cargo test --locked -p
       relspill`; the documentation as in 1.1; the diff of
       `openspec/specs/relspill/public-api.txt`; `make rust-loom`
-- [ ] 1.3 The marks `RELSPILL` and `RELTRAIL`, with the tests of the new
+- [x] 1.3 The marks `RELSPILL` and `RELTRAIL`, with the tests of the new
       requirement, which names them, and a new key of the saved inputs
       in `.github/workflows/fuzz.yml`. Check: `cargo test --locked -p
       relspill`; `cargo kani -p relspill`;

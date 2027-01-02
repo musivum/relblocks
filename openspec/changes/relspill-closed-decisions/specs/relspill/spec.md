@@ -15,13 +15,17 @@ SHALL be refused as damaged.
 - **WHEN** a header and a set's file are written
 - **THEN** the bytes of the two marks are those of the letters, given by
   the test itself, as words in the machine's order
-- **Verified by:** pending
+- **Verified by:**
+  `crates/relspill/src/lib.rs::a_header_opens_with_the_letters_of_the_crate`,
+  `crates/relspill/src/set/reader.rs::a_trailer_opens_with_the_letters_of_the_crate`
 
 #### Scenario: The marks of the first version
 - **WHEN** a header and a file, sound but for the marks `TESSSPIL` and
   the trailer's of 0.1.0, are read
 - **THEN** both are refused as damaged, each by the rule of its mark
-- **Verified by:** pending
+- **Verified by:**
+  `crates/relspill/src/lib.rs::a_header_opens_with_the_letters_of_the_crate`,
+  `crates/relspill/src/set/reader.rs::a_trailer_opens_with_the_letters_of_the_crate`
 
 ## MODIFIED Requirements
 
