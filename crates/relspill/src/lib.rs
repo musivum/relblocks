@@ -46,7 +46,7 @@ pub use error::{Error, Kind, Result, Rule};
 pub use pack::{pack, unpack};
 
 /// The first word of every block.
-pub const MAGIC: u64 = u64::from_le_bytes(*b"TESSSPIL");
+pub const MAGIC: u64 = u64::from_le_bytes(*b"RELSPILL");
 
 /// The format of the blocks this crate writes and reads.
 pub const VERSION: u32 = 3;
@@ -110,7 +110,7 @@ impl BlockKind {
 ///       48   the stored body
 /// ```
 ///
-/// The magic is [`MAGIC`], whose bytes are `TESSSPIL` on a little-endian
+/// The magic is [`MAGIC`], whose bytes are `RELSPILL` on a little-endian
 /// machine, the version [`VERSION`], and the kind the code of a
 /// [`BlockKind`]; the other fields are this struct's. The header carries
 /// no checksum: a temporary file is read back by the query that wrote it,
@@ -401,6 +401,20 @@ mod tests {
             (foreign.kind(), foreign.rule()),
             (Kind::Damaged, Rule::Fingerprint)
         );
+        Ok(())
+    }
+
+    /// A block opens with the crate's letters, given here and not by the
+    /// constant; the letters of version 0.1.0 are refused.
+    #[test]
+    fn a_header_opens_with_the_letters_of_the_crate() -> Result<()> {
+        let mut bytes = [0_u8; HEADER_SIZE];
+        quiet(|| header().write(&mut bytes, BOUNDS))?;
+        assert_eq!(bytes[..8], u64::from_le_bytes(*b"RELSPILL").to_ne_bytes());
+        put_u64(&mut bytes, MAGIC_AT, u64::from_le_bytes(*b"TESSSPIL"));
+        let error = quiet(|| BlockHeader::read(&bytes, header().fingerprint, BOUNDS))
+            .expect_err("the mark of 0.1.0 accepted");
+        assert_eq!((error.kind(), error.rule()), (Kind::Damaged, Rule::Magic));
         Ok(())
     }
 

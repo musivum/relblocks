@@ -66,8 +66,9 @@ mod reader;
 
 pub use reader::{READER_WORDS, ReadConfig, ReadStep, Reader};
 
-/// The first word of a set's trailer.
-pub const TRAILER_MAGIC: u64 = 0x5445_5353_5452_4149;
+/// The first word of a set's trailer, whose bytes are `RELTRAIL` on a
+/// little-endian machine.
+pub const TRAILER_MAGIC: u64 = u64::from_le_bytes(*b"RELTRAIL");
 
 /// Bytes of a set's trailer.
 pub const TRAILER_SIZE: usize = 32;

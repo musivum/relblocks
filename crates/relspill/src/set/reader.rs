@@ -1082,6 +1082,21 @@ mod tests {
         file[at..at + 8].copy_from_slice(&word.to_ne_bytes());
     }
 
+    /// A file's trailer opens with the crate's letters, given here and not
+    /// by the constant; the number of version 0.1.0 is refused.
+    #[test]
+    fn a_trailer_opens_with_the_letters_of_the_crate() -> Result<()> {
+        let (_, mut file) = shared_file()?;
+        let trailer = file.len() - TRAILER_SIZE;
+        assert_eq!(
+            file[trailer..trailer + 8],
+            u64::from_le_bytes(*b"RELTRAIL").to_ne_bytes()
+        );
+        put(&mut file, trailer, 0x5445_5353_5452_4149);
+        assert_eq!(damage(&file, 0), Rule::TrailerMagic);
+        Ok(())
+    }
+
     /// Each part of a file a reader reads is checked before the bytes it
     /// names are asked for, and each damage is refused by its rule: the
     /// trailer, the counts, the entries, and the blocks they name.
