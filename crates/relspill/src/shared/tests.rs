@@ -308,9 +308,13 @@ fn a_batch_writes_what_others_sent_then_sends_the_largest() {
     let resident = [1, 0, 0, 0];
     let host = shared.host(&resident);
     assert_eq!(build.step(batch, &host), Ok(Action::Done));
-    // A send that freed nothing ends the check.
+    // A partition sent again that freed nothing ends the check.
     spill.add_bytes(2000, Some(0)).expect("bytes");
     assert_eq!(build.step(batch, &host), Ok(Action::Send(0)));
+    assert_eq!(
+        build.step(Event::Sent { freed: true }, &host),
+        Ok(Action::Send(0))
+    );
     assert_eq!(
         build.step(Event::Sent { freed: false }, &host),
         Ok(Action::Done)

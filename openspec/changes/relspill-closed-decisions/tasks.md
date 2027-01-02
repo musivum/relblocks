@@ -3,7 +3,7 @@
 Each task keeps the patterns of `.cargo/mutants.toml` on the mutants
 they matched, as the design says.
 
-- [ ] 1.1 Two sections in the text of `shared_spill`: which partition
+- [x] 1.1 Two sections in the text of `shared_spill`: which partition
       goes to disk, and when a partition splits; the parameters of
       `Join`, `Group` and `Build` link to them, and no public text links
       to an item that closes; `round_step` gets its own text. Check:
@@ -33,9 +33,8 @@ they matched, as the design says.
 - [ ] 2.1 A change in Tessera removes the six calls and
       `TessSpillWeights` from its C API, with their lists, layout checks
       and texts, over `relspill` 0.1.0. The table of entry points loses
-      fields in its middle, so its version,
-      `TESS_KERNEL_OPS_ABI_VERSION`, rises, and a test shows that a
-      table of the version before is refused. The numbers of the layout
+      fields in its middle, and its version stays 0, as every version of
+      that API until its first public release. The numbers of the layout
       checks that stay do not change. What their tests showed of a
       call that goes is dropped; what they showed of calls that stay, of
       outputs and of wrong words is kept, with a second machine in the

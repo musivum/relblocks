@@ -21,8 +21,8 @@
 //!   Then, after each batch, a partition another participant sent to disk
 //!   goes to disk here too: the machine names each one this participant
 //!   still keeps in memory ([`Action::Demote`]); and while the table's
-//!   chunks take more than their budget, the largest partition goes, by
-//!   the rule of [`crate::shared_spill::Spill::evict`] over the words
+//!   chunks pass their share of the budget, the largest partition goes, by
+//!   [one rule](crate::shared_spill#which-partition-goes-to-disk) over the words
 //!   every participant shares ([`Action::Send`]).
 //! - **A late participant.** One that attaches after the build, to a
 //!   table that split, catches up before the work of the flush, of the
@@ -39,11 +39,11 @@
 //!   goes on at once.
 //! - **At the size.** The participant the barrier elects to size the
 //!   table of one that split weighs each partition on disk
-//!   ([`Action::Weigh`], [`Event::Weighed`]): one whose blocks and index
-//!   fit one participant's limit is joined in a round by every
-//!   participant together; a larger one is joined by one participant
-//!   alone, which may split it or read it in pieces. The machine marks
-//!   the first kind in the words every participant shares.
+//!   ([`Action::Weigh`], [`Event::Weighed`]): one of 1 to `max_chunks`
+//!   blocks, which fit one participant's limit with their index, is
+//!   joined in a round by every participant; any other is joined by one
+//!   participant alone, which may split it or read it in pieces. The
+//!   machine marks the first kind in the words every participant shares.
 //! - **At the probe.** The probe knows whether the table split
 //!   ([`Action::Probe`]).
 //! - **Round the partitions on disk.** Once it left the table in memory,
@@ -93,7 +93,8 @@ use crate::shared_spill::{Memory, SharedSpill, Spill, Weights, Words};
 use crate::{Error, Result, Rule};
 
 /// What every participant of a build shares: the weights of the rule that
-/// sends the table's partitions to disk, as [`Weights`] names them.
+/// says [which partition goes to
+/// disk](crate::shared_spill#which-partition-goes-to-disk).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Params {
@@ -168,10 +169,11 @@ pub enum Event {
         /// Whether any participant wrote outer rows of the partition.
         outer: bool,
     },
-    /// The partition of the last [`Action::Send`] went to disk from here;
-    /// `freed` when this participant's bytes of it in memory went down.
+    /// The partition of the last [`Action::Send`] went to disk from here.
     Sent {
-        /// Whether this participant's bytes of it in memory went down.
+        /// Whether this participant's bytes of it in memory went down; true
+        /// when it sent the partition for the first time, whatever that
+        /// freed. False ends the check.
         freed: bool,
     },
 }
@@ -380,8 +382,8 @@ impl Build {
     /// ([`Rule::SpillWords`]); flags of partitions kept in memory for
     /// another number of partitions than the table's
     /// ([`Rule::ResidentFlags`]); a split into a count of partitions the
-    /// words do not take ([`crate::shared_spill::Spill::split`]); and those
-    /// of the phases ([`Participant::step`]). The machine is then as it
+    /// words do not take ([`Rule::Partitions`]); and those of the phases
+    /// ([`Rule::AttachPhase`], [`Rule::State`]). The machine is then as it
     /// was.
     pub fn step(&mut self, event: Event, host: &Host<'_>) -> Result<Action> {
         let counters = SharedCounters::new(host.counters);

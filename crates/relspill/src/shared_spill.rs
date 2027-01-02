@@ -1,26 +1,88 @@
 //! The state of a table that spills: which partitions it is split into,
-//! the bytes each keeps in memory and which of them went to disk, and the
-//! one rule that sends the next to disk ([`Spill::evict`]), whose weights
-//! ([`Weights`]) each node gives. A process's own spill keeps the words
-//! in its memory ([`LocalSpill`]); a shared table's participants decide
-//! once for all of them and share the counters of the rounds over the
-//! partitions ([`SharedSpill`]).
+//! the bytes each keeps in memory and which of them went to disk. A
+//! process's own spill keeps the words in its memory ([`LocalSpill`]); a
+//! shared table's participants decide once for all of them and share the
+//! counters of the rounds over the partitions ([`SharedSpill`]).
+//!
+//! A host makes the words, counts in them what it stores and reads them.
+//! What a table does when it passes its memory is decided by the machines
+//! alone, [`Join`](crate::join::Join), [`Group`](crate::group::Group) and
+//! [`Build`](crate::shared::Build), by the two rules told here. The
+//! weights of the rules are fields of each machine's parameters; a rule
+//! goes without the weights its machine has no field for.
+//!
+//! # Which partition goes to disk
+//!
+//! A check sends its first partition when the memory passes `start` of
+//! the limit, and each one after it while the memory still passes
+//! `target` of it. The memory is what the event of a join or a grouping
+//! reports, and the limit that of its parameters; of a table several
+//! processes build, it is the bytes the words count
+//! ([`Spill::add_bytes`]), and the limit is their budget. A join adds, for
+//! each partition on disk, `tail` of what a partition's outer rows keep
+//! in memory. At the end of its inner rows a join compares that addition
+//! alone with the share of 2^64 - 1 bytes: any addition passes a share of
+//! 0, and none of a usual size passes a usual share.
+//!
+//! The partition sent holds the most bytes in memory, more than none, and
+//! is the lowest of equals. The bytes of a partition already on disk count
+//! `spilled` times: with 0 none of them is sent again. A check that finds
+//! it marked by another participant since sends none.
+//!
+//! The host writes and frees all it holds of a partition sent again. A
+//! host of a join or of a build reports whether its bytes went down
+//! (`freed`), and yes after the first sending of a partition, whatever
+//! that freed: the partition is on disk now. A no ends the check, since
+//! the rule would choose the same partition without end. A grouping takes
+//! no such report: its host lowers the bytes it counts.
+//!
+//! When no partition of a join goes by the memory, some are on disk and
+//! those in memory hold records, but fewer than `resident` of all those of
+//! the level ([`Host::total`](crate::join::Host::total)), the lowest of
+//! them goes, and so the others in turn until those left hold none. A
+//! check of a participant of a build sends at most `per_check` partitions,
+//! 0 for any number.
+//!
+//! # When a partition splits
+//!
+//! A partition read back from disk splits into a level below, by the next
+//! bits of the hash, when all of this holds:
+//!
+//! - Its size passes `split_room` of what the limit leaves besides the
+//!   memory in use. Of a join the size is the bytes its inner rows on disk
+//!   take read back ([`Host::disk`](crate::join::Host::disk)), and the
+//!   memory in use that of its event and twice
+//!   [`Start::outer_len`](crate::join::Start::outer_len), a chunk of outer
+//!   rows and one of their values, also where they have none. Of a
+//!   grouping the size is the groups its event estimates, each with its
+//!   share of an index, and a chunk, and the memory in use the bytes of
+//!   the other partitions in memory.
+//! - The plan of its level leaves room for one below
+//!   ([`Plan::deeper`](crate::plan::Plan::deeper)), and two bits of the
+//!   hash at least are left.
+//! - With a `split_key` above 0, it holds fewer than that share of its
+//!   level's rows: with more it is likely one key, which no split parts.
+//!
+//! # A table several processes share
 //!
 //! A shared table's words lie in memory every participant maps, next to
 //! the table. The table spills when the bytes of its chunks pass the budget:
-//! the first participant to see it sets the partitions, a power of two,
-//! with a compare-and-swap, and every other one takes that number. While
-//! the chunks still take more than the budget, the largest partition in
-//! memory goes to disk, marked by the one participant whose fetch-or set
-//! its flag. Each participant then writes its own chunks of that partition;
-//! the build's barrier orders every write before the partitions are read.
+//! the participant whose compare-and-swap comes first sets the partitions,
+//! a power of two, and every other one takes that number. Then partitions
+//! go to disk by the first rule above, each marked by the one participant
+//! whose fetch-or set its flag. Each participant then writes its own
+//! chunks of that partition; the build's barrier orders every write before
+//! the partitions are read.
 //!
-//! After the build, each partition on disk is a round of its own: its
-//! participants take the files of its inner rows, then of its outer rows,
-//! one at a time from a counter, and a partition too large for one
-//! participant's memory is taken whole by one of them. The crate's tests
-//! check the races under loom, a checker of the orders of the threads'
-//! steps, within a bound of preemptions.
+//! After the build each participant goes round the partitions on disk from
+//! a start of its own, and joins those that have rows to join. One whose
+//! blocks, at least one and no more than a round takes, fit one
+//! participant's memory with their index is joined in a round, by every
+//! participant that comes to it: they take the files of its inner rows,
+//! then of its outer rows, one at a time from a counter. Any other is
+//! taken whole by one of them. The crate's tests check the races under loom, a
+//! checker of the orders of the threads' steps, within a bound of
+//! preemptions.
 //!
 //! The words come to the crate as slices: its host attaches the memory
 //! they lie in, and owns the unsafe code that makes a slice of it.

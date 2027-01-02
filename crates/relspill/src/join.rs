@@ -33,10 +33,11 @@
 //!   [`Event::Full`]: one in memory, or without a chunk in memory, gets
 //!   a new one ([`Action::AddChunk`]); one on disk writes what it holds
 //!   ([`Action::Flush`]). After each batch the host reports
-//!   [`Event::Grown`] with the memory it measures; while that passes the
-//!   limit, the rule of [`Spill::evict`](crate::shared_spill::Spill::evict) picks a partition to send to
-//!   disk, the host sends it and reports [`Event::Sent`], until the rule
-//!   picks none or a send frees nothing. [`Event::BuildEnd`] ends the
+//!   [`Event::Grown`] with the memory it measures; while that passes its
+//!   share of the limit, [one rule](crate::shared_spill#which-partition-goes-to-disk)
+//!   picks a partition to send to disk, the host sends it and reports
+//!   [`Event::Sent`], until the rule picks none or a send frees nothing.
+//!   [`Event::BuildEnd`] ends the
 //!   inner rows: the partitions in memory that hold too few of them go
 //!   too, and the machine sets where each partition's outer rows go
 //!   ([`Route`]).
@@ -135,9 +136,9 @@ pub struct Params {
     pub spare: u32,
     /// The bytes of the buffer a file of outer rows keeps.
     pub page: u64,
-    /// The weights of the rule that sends partitions to disk, as
-    /// [`Weights`] names them: `start`, `target`, `spilled` and
-    /// `resident`;
+    /// The weights of the rule that says [which partition goes to
+    /// disk](crate::shared_spill#which-partition-goes-to-disk):
+    /// `start`, `target`, `spilled` and `resident`;
     pub start: f64,
     /// see `start`;
     pub target: f64,
@@ -149,10 +150,11 @@ pub struct Params {
     /// in reserve: its chunk of outer rows, its chunk of values when they
     /// keep values, and the page of its file.
     pub tail: f64,
-    /// The weights of the rule that splits a partition on disk into a
-    /// level below, as [`SplitWeights`] names them: `room`;
+    /// The weights of the rule that says [when a partition
+    /// splits](crate::shared_spill#when-a-partition-splits) into a level
+    /// below: the share of the room its size must pass;
     pub split_room: f64,
-    /// and `key`.
+    /// and the share of its level's rows it must hold fewer of.
     pub split_key: f64,
 }
 
@@ -195,7 +197,8 @@ pub enum Event {
     /// The partition of the last [`Action::Demote`] or [`Action::Evict`]
     /// went to disk: whether that freed memory, and the memory now.
     Sent {
-        /// Whether its bytes in memory went down.
+        /// Whether its bytes in memory went down; true after any
+        /// [`Action::Demote`], whatever it freed. False ends the check.
         freed: bool,
         /// The bytes the host holds.
         memory: u64,
@@ -620,9 +623,9 @@ impl Join {
                 if !freed {
                     return self.route(host);
                 }
-                // The end weighs no memory, but its shares still go from
-                // start to target: a start of 0 sends a partition whatever
-                // the memory, and a target of more stops.
+                // The end weighs the tails on disk alone, but its shares
+                // still go from start to target: past a start of 0 any
+                // tail sends a partition, and a usual target stops there.
                 self.send(host, None, self.next_evicted()?)
             }
             (PROBING, Event::OuterEnd) if ended => {

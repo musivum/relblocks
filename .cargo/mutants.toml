@@ -225,7 +225,7 @@ exclude_re = [
     "<impl Token for Avx2>::get( -> Option<Self> with None)?$",
     "relspill/src/lib\\.rs:198:5: replace low -> usize with 0$",
     "relspill/src/lib\\.rs:199:11: replace - with [+/] in low$",
-    "relspill/src/join\\.rs:(647:41|672:41|682:40|687:39): replace \\| with \\^ in Join::step$",
+    "relspill/src/join\\.rs:(650:41|675:41|685:40|690:39): replace \\| with \\^ in Join::step$",
     "relspill/src/columns\\.rs:75:49: replace \\| with \\^ in value_ref$",
     "relspill/src/spill_columns\\.rs:146:51: replace \\| with \\^ in append_partitioned$",
     "relspill/src/pack\\.rs:18[45]:17: delete match arm (ZERO|CONSTANT) in pack$",
@@ -236,11 +236,11 @@ exclude_re = [
     "relspill/src/spill_columns\\.rs:50:5: replace masked -> Result<\\(\\)> with Ok\\(\\(\\)\\)$",
     "relspill/src/set/reader\\.rs:556:34: replace < with <= in Reader::entry$",
     "relspill/src/set/reader\\.rs:571:(29: replace \\+ with \\*|44: replace == with !=) in Reader::took_page$",
-    "relspill/src/shared\\.rs:472:(36: replace match guard spill\\.partitions\\(\\) > 0 with true|55: replace > with >=) in Build::take$",
+    "relspill/src/shared\\.rs:474:(36: replace match guard spill\\.partitions\\(\\) > 0 with true|55: replace > with >=) in Build::take$",
     "relspill/src/spill_columns\\.rs:572:19: replace & with \\| in window$",
     "relspill/src/set/reader\\.rs:438:31: replace \\* with \\+ in Reader::open$",
     "relspill/src/set\\.rs:830:26: replace > with >= in Writer::finish$",
-    "relspill/src/shared\\.rs:785:5: replace event_code -> u32 with [01]$",
+    "relspill/src/shared\\.rs:787:5: replace event_code -> u32 with [01]$",
     "relhash/src/table/pass\\.rs:26:45: replace - with \\+$",
 ]
 
