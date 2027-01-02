@@ -255,7 +255,6 @@ impl relspill::phases::Participant
 pub fn relspill::phases::Participant::new() -> Self
 pub fn relspill::phases::Participant::phase(&self) -> u32
 pub fn relspill::phases::Participant::round_step(&mut self, reply: u32) -> relspill::Result<relspill::phases::Action>
-pub fn relspill::phases::Participant::step(&mut self, counters: &relspill::phases::SharedCounters<'_>, reply: u32) -> relspill::Result<relspill::phases::Action>
 pub fn relspill::phases::Participant::stop(&self, word: &relspill::phases::StopWord<'_>) -> bool
 pub struct relspill::phases::StopWord<'a>(_)
 impl<'a> relspill::phases::StopWord<'a>
@@ -461,21 +460,6 @@ pub relspill::shared::Params::start: f64
 pub relspill::shared::Params::target: f64
 pub const relspill::shared::BUILD_WORDS: usize
 pub mod relspill::shared_spill
-pub enum relspill::shared_spill::Memory
-pub relspill::shared_spill::Memory::Counted
-pub relspill::shared_spill::Memory::Measured
-pub relspill::shared_spill::Memory::Measured::bytes: u64
-pub relspill::shared_spill::Memory::Measured::limit: u64
-pub struct relspill::shared_spill::Partition
-pub relspill::shared_spill::Partition::bits: u32
-pub relspill::shared_spill::Partition::level_rows: u64
-pub relspill::shared_spill::Partition::limit: u64
-pub relspill::shared_spill::Partition::rows: u64
-pub relspill::shared_spill::Partition::size: u64
-pub relspill::shared_spill::Partition::used: u64
-pub struct relspill::shared_spill::Records<'a>
-pub relspill::shared_spill::Records::each: &'a [u64]
-pub relspill::shared_spill::Records::total: u64
 pub struct relspill::shared_spill::Spill<W>
 impl<'a> relspill::shared_spill::Spill<&'a [core::cell::Cell<u64>]>
 pub fn relspill::shared_spill::Spill<&'a [core::cell::Cell<u64>]>::new(words: &'a [core::cell::Cell<u64>]) -> relspill::Result<Self>
@@ -486,30 +470,13 @@ pub fn relspill::shared_spill::Spill<W>::add_bytes(&self, delta: i64, partition:
 pub fn relspill::shared_spill::Spill<W>::add_records(&self, partition: u32, records: u64) -> relspill::Result<()>
 pub fn relspill::shared_spill::Spill<W>::alone(&self, partition: u32) -> relspill::Result<bool>
 pub fn relspill::shared_spill::Spill<W>::bytes(&self) -> u64
-pub fn relspill::shared_spill::Spill<W>::evict(&self, weights: &relspill::shared_spill::Weights, memory: relspill::shared_spill::Memory, records: core::option::Option<relspill::shared_spill::Records<'_>>, evicted: u32) -> relspill::Result<core::option::Option<u32>>
 pub fn relspill::shared_spill::Spill<W>::evictions(&self) -> u64
 pub fn relspill::shared_spill::Spill<W>::init(&self, budget: u64)
 pub fn relspill::shared_spill::Spill<W>::on_disk(&self, partition: u32) -> relspill::Result<bool>
 pub fn relspill::shared_spill::Spill<W>::partitions(&self) -> u32
 pub fn relspill::shared_spill::Spill<W>::records(&self, partition: u32) -> relspill::Result<u64>
-pub fn relspill::shared_spill::Spill<W>::set_together(&self, partition: u32) -> relspill::Result<()>
-pub fn relspill::shared_spill::Spill<W>::split(&self, partitions: u32) -> relspill::Result<u32>
-pub fn relspill::shared_spill::Spill<W>::start(&self) -> u32
-pub fn relspill::shared_spill::Spill<W>::take_alone(&self, partition: u32) -> relspill::Result<bool>
 pub fn relspill::shared_spill::Spill<W>::take_file(&self, partition: u32, outer: bool) -> relspill::Result<u32>
-pub fn relspill::shared_spill::Spill<W>::together(&self, partition: u32) -> relspill::Result<bool>
-pub struct relspill::shared_spill::SplitWeights
-pub relspill::shared_spill::SplitWeights::key: f64
-pub relspill::shared_spill::SplitWeights::room: f64
-pub struct relspill::shared_spill::Weights
-pub relspill::shared_spill::Weights::per_check: u32
-pub relspill::shared_spill::Weights::reserve: u64
-pub relspill::shared_spill::Weights::resident: f64
-pub relspill::shared_spill::Weights::spilled: f64
-pub relspill::shared_spill::Weights::start: f64
-pub relspill::shared_spill::Weights::target: f64
 pub fn relspill::shared_spill::check_words(nwords: usize) -> relspill::Result<()>
-pub fn relspill::shared_spill::splits(weights: &relspill::shared_spill::SplitWeights, partition: &relspill::shared_spill::Partition) -> relspill::Result<bool>
 pub fn relspill::shared_spill::words_for(partitions: usize) -> relspill::Result<usize>
 pub type relspill::shared_spill::LocalSpill<'a> = relspill::shared_spill::Spill<&'a [core::cell::Cell<u64>]>
 pub type relspill::shared_spill::SharedSpill<'a> = relspill::shared_spill::Spill<&'a [core::sync::atomic::AtomicU64]>

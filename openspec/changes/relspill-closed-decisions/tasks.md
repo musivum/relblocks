@@ -9,7 +9,7 @@ they matched, as the design says.
       to an item that closes; `round_step` gets its own text. Check:
       `RUSTDOCFLAGS="-D warnings" cargo doc --locked -p relspill
       --no-deps`
-- [ ] 1.2 The seven calls and the five types become private to the
+- [x] 1.2 The seven calls and the five types become private to the
       crate, `Participant::step` is deleted, and the listing of the API
       and the crate's page follow. Check: `cargo test --locked -p
       relspill`; the documentation as in 1.1; the diff of

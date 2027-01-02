@@ -410,10 +410,6 @@ impl Participant {
     /// A wrong call, the participant then as it was: a participant in no
     /// state a step makes ([`Rule::State`]), or an attach that answers a
     /// phase past the last ([`Rule::AttachPhase`]).
-    pub fn step(&mut self, counters: &SharedCounters<'_>, reply: u32) -> Result<Action> {
-        self.next(counters, reply)
-    }
-
     pub(super) fn next<W: CounterWords>(
         &mut self,
         counters: &Counters<W>,
