@@ -55,7 +55,7 @@ A project takes the crates from crates.io:
 ```toml
 [dependencies]
 relhash = "0.1"
-relspill = "0.1"
+relspill = "0.2"
 relkernels = "0.2"
 ```
 
