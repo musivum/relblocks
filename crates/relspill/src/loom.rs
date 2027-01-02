@@ -512,6 +512,7 @@ fn a_partition_goes_to_disk_once() {
             marked.len() < 2 || marked[0] != marked[1],
             "one partition marked twice"
         );
+        assert_eq!(spill.evictions(), marked.len() as u64, "each counted once");
         assert!(spill.on_disk(1).unwrap());
     });
 }

@@ -19,7 +19,7 @@ they matched, as the design says.
       in `.github/workflows/fuzz.yml`. Check: `cargo test --locked -p
       relspill`; `cargo kani -p relspill`;
       `.github/scripts/check-specs.sh`
-- [ ] 1.4 The tests show all that the changed scenarios say: a partition
+- [x] 1.4 The tests show all that the changed scenarios say: a partition
       that two participants race for adds one to the count of evictions;
       a count of records of 0, and a read of them, past the partitions
       in force is refused; participants of a `Build` start their walks

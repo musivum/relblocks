@@ -153,6 +153,7 @@ level of their shape fits in the bits left.
   past the 32 bits of the hash
 - **Verified by:**
   `crates/relspill/src/join/tests.rs::a_split_weighs_a_chunk_of_outer_rows_and_the_join_s_limit`;
+  `crates/relspill/src/join/tests.rs::a_partition_with_the_share_of_one_key_does_not_split`;
   `crates/relspill/src/join/tests.rs::no_partition_splits_where_no_level_of_the_shape_fits`;
   `crates/relspill/src/group/tests.rs::no_partition_splits_where_no_level_of_the_shape_fits`;
   `crates/relspill/src/group/tests.rs::a_partition_splits_only_with_two_bits_left_past_its_level`;
@@ -202,6 +203,7 @@ participant to leave SHALL then return no record without a mark.
 - **Verified by:**
   `crates/relspill/src/shared/tests.rs::a_late_participant_skips_the_writes_of_a_table_that_never_split`;
   `crates/relspill/src/shared/tests.rs::a_late_participant_catches_up_at_the_flush`;
+  `crates/relspill/src/shared/tests.rs::a_late_participant_waits_at_the_size`;
   `crates/relspill/src/shared/tests.rs::a_late_participant_catches_up_at_the_outer_side_and_the_probe`;
   `crates/relspill/src/phases.rs::a_late_participant_joins_the_phase_the_others_are_in`
 
@@ -289,6 +291,7 @@ number past 2^32 - 1.
 - **Verified by:**
   `crates/relspill/src/shared/tests.rs::the_size_marks_the_partitions_a_round_joins_together`;
   `crates/relspill/src/shared/tests.rs::the_partitions_on_disk_are_joined_together_alone_or_released`;
+  `crates/relspill/src/shared/tests.rs::participants_start_their_walks_at_partitions_of_their_own`;
   `crates/relspill/src/loom.rs::participants_take_each_partition_alone_once_and_join_the_rounds`;
   `crates/relspill/src/loom.rs::files_and_a_whole_partition_go_to_one_participant_each`;
   `crates/relspill/src/shared_spill.rs::files_and_partitions_are_taken_once`;

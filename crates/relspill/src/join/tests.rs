@@ -834,6 +834,33 @@ fn a_split_weighs_a_chunk_of_outer_rows_and_the_join_s_limit() {
     assert_eq!((deeper.level, deeper.shift), (2, level.below));
 }
 
+/// A partition that holds the share of one key, or more, of its level's
+/// rows is joined as it is: no bits of the hash part one key.
+#[test]
+fn a_partition_with_the_share_of_one_key_does_not_split() {
+    let limit = 1 << 20;
+    let params = Params {
+        split_key: 0.5,
+        ..params(limit)
+    };
+    for (rows, splits) in [(3649, true), (3650, false), (7000, false)] {
+        let (mut join, mut regions) = joining(&params);
+        assert_eq!(regions.total, 7300);
+        regions.rows = vec![7000 - rows, rows, 0, 300];
+        regions.outer = vec![0, 100, 0, 0];
+        regions.disk = vec![0, 2 * limit, 0, 0];
+        let next = join.step(Event::Next { memory: 0 }, &mut regions.host());
+        let whole = Ok(Action::Open {
+            partition: 1,
+            pieces: true,
+        });
+        match next {
+            Ok(Action::Split(_)) => assert!(splits, "{rows} rows"),
+            next => assert!(!splits && next == whole, "{rows} rows: {next:?}"),
+        }
+    }
+}
+
 #[test]
 fn a_level_below_has_a_quarter_from_three_quarters_of_the_limit_in_use() {
     // A limit that four does not divide, so that a quarter of it is not
