@@ -9,6 +9,73 @@ undone comes back here as a new entry. What the crates promise is in
 
 ## The queue
 
+### relspill-sort-partial-pass
+
+A pass of an external sort that rewrites only what it must. From a
+reading of `pg_parallel_bulkload` on 2027-01-02, a parallel loader that
+merges its smallest runs early. The maintainer placed it first, after
+the release of `relspill` 0.2.0, which leaves the decisions of a spill
+to the crate's machines alone.
+
+- **What:** When a sort has more runs than one merge reads, `sort::Runs`
+  merges every run of the pass but a last one left alone. Let it merge
+  only as many as bring the count down to what the last merge reads, and
+  keep the others by `Action::Keep`. Of `N` runs and a merge of `F`,
+  with `N` below `2 F`, that is one merge of `N - F + 1` runs.
+- **Why:** Runs of one size, an `F` of 64 and all runs of the input in
+  one set are assumed. All the bytes the sort writes, its runs and its
+  pass together, are then fewer by 48 per cent at 65 runs, 33 at 96, 25
+  at 127 and 12 at 256, and the most it holds on disk at once falls as
+  much. Computed, not measured.
+- **Known:**
+  - The last merge reads more runs, and so does each rescan, which
+    repeats it. By the logarithm of the runs, the merges take 9.0
+    comparisons a row against 7.0 at 127 runs, but 6.0 against 6.9 at
+    65. So cycles are counted at several counts of runs, and where a
+    pass costs less than the comparisons the old way may stay.
+  - A sort read backward merges into one run after the pass. It would
+    write 32 per cent fewer bytes at 65 runs and 17 at 127, but hold
+    more on disk, 318 runs' bytes against 254 at 127, since a set's file
+    goes only once all its runs are read. Measure its disk, or leave it
+    as it is.
+  - The actions and their fields stay, so a host that takes `Merge` and
+    `Keep` in any order needs no change; tests that name the actions of
+    a pass do, in the crate and in its hosts.
+  - The machine does not know the runs' sizes. Those of the input are
+    near one another while the limit stays, and the last is often
+    smaller, so the last ones are merged.
+  - `F` follows from the limit, the bytes of a row, the rows of a batch
+    and the host's most; for narrow rows it is 64 at 4 MiB and 128 at 64
+    MiB where the host allows as many, so small limits gain first.
+- **Depends on:** the release of `relspill` 0.2.0.
+- **Capabilities:** relspill
+- **Size:** small, with a measurement plan in a host.
+
+### relspill-sort-runs-in-order
+
+Runs of a sort that follow one another, read as one. From the same
+reading, to be taken once a count shows the gain.
+
+- **What:** When the first row of a new run is not less than the last
+  row of the run before it, the two are one longer run. The host compares
+  the two rows once it sorted the new one, and the machine then counts
+  no new run.
+- **Why:** Input that lies in order, such as events by their time, needs
+  no merge at all: one run is read by its blocks, and no pass comes
+  before.
+- **Known:** Today `Action::Run` gives a run its place and counts it
+  before the host sorts it, and may start a new set for it. So the place
+  has to wait for the comparison: the machine asks for the sort, hears
+  whether the run follows, and only then says where the rows go, the
+  last run of the input too. That breaks the public API. A run that goes
+  on stays in its set, in its partition. Rows that compare equal may
+  come in any order, so equal ends join too. Input in the opposite order
+  joins nothing this way.
+- **Depends on:** a count in a host over sorted, nearly sorted and
+  random input; random input must not pay.
+- **Capabilities:** relspill
+- **Size:** medium, a change with its host.
+
 ### relhash-counts-boundary
 
 The boundary of `relhash` past its tables. Opened when the filters of
