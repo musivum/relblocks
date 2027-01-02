@@ -149,13 +149,24 @@ joins one, or is dropped.
   0.68 and CBMC 6.11 `Decimal::round` at scales 3 and 9 did not finish
   in 300 s; the tests keep them. Suggested: try them again on a later
   Kani or with a bit-vector solver such as bitwuzla.
-- **Two rules of the bits a grouping's level below takes.**
-  `group::Group` splits a partition into a level below only when the
-  plan's `deeper` says a level of the shape's least partitions fits in
-  the bits left and `shared_spill::splits` finds two bits left. At a
-  least of 4 partitions the two agree; at 8 the plan's is the stricter.
-  Suggested: one rule, the plan's, with the split's check of bits kept
-  for a join, which plans no shape; a change of the crate.
+- **Two rules of the bits a level below takes.**
+  `group::Group` and `join::Join` split a partition into a level below
+  only when the plan's `deeper` says a level of the shape's least
+  partitions fits in the bits left and `shared_spill::splits` finds two
+  bits left. At a least of 4 partitions the two agree; at 8 the plan's
+  is the stricter, and at 2 the split's, which a test of the grouping
+  and the scenario "Room, bits and keys" hold. Suggested: one rule in
+  one place, the plan's, with the two bits in it; `splits` is private to
+  the crate, so no call changes.
+- **The models of a table that split show less than their scenarios
+  say** (`relspill-closed-decisions`). The scenarios "Participants that
+  attach at any phase" and "Participants that send partitions to disk as
+  they build" promise that every region is freed once and that each
+  participant writes at the flush. The loom models over a table that
+  split count no free of a region, let any participant come late to the
+  flush, and do not check which one came after the build. Suggested:
+  count the frees there as the models of a whole table do, and name the
+  late one; or the words narrowed to what the models show.
 - **The append of rows by partition reads each row's chunk again.**
   `append_partitioned` reads the header of a row's chunk, checks its
   magic and its width, for every row: at 4 words a row takes 249

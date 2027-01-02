@@ -320,6 +320,12 @@ participant reads them. Lists kept in memory grow with the input, and
 counted against the limit they made a RIGHT join at 64 kB split into
 5760 partitions where it splits into 22.
 
+Every block and every trailer opens with a mark of eight letters that
+name the crate, and not a host. A block has a version after its mark,
+which counts the layouts under that mark; a trailer has none. The tests
+give the letters themselves, since a writer and a reader that take one
+constant agree on any value.
+
 Every number of a block lies in the machine's byte order: a temporary
 file is read back by the query that wrote it, on the same machine. The
 layouts of a header, of a set's file and of its lists are drawn in the
@@ -396,9 +402,28 @@ below, by the room its bytes leave and the share of the level's rows it
 holds. Each node gives the rules weights of its own: the rules are one,
 their values the node's.
 
+Only the machines call the two rules, and both are private to the crate,
+as are the calls by which participants share the partitions on disk. The
+machine of a join that finds a partition marked takes it for one it sent
+before, and would free its tail where its rows still lie in memory; the
+machine of a build counts only the partitions it sent itself against the
+most of a check. So a host that marked a partition beside its machine
+would leave the machine wrong. What the words offer a host counts what
+it stores, gives it the numbers of files, and reads what the machines
+decided. The module `shared_spill` tells both rules in full, and the
+weights in the parameters of each machine link to it.
+
 - **Refused: a rule of each node.** A join, a grouping and a shared
   build would each keep a loop that sends partitions to disk, with only
   their values apart.
+- **Refused: the types of the rules' arguments public, as
+  documentation.** A type that no public call takes is a riddle to its
+  reader.
+- **Refused: the rule told at the parameters of each machine.** Three
+  copies of one text would drift apart.
+- **Refused: a hidden public path for the tests of a host.** A test that
+  needs a table another participant split or sent from runs a second
+  machine over the same words, which plays it by the real rules.
 
 ## The plan of a level
 
@@ -945,6 +970,14 @@ what it did not make is counted by reading the code it would reach.
 - **File input or output in the crate.** See "The crate and its host".
 - **Reading ahead.** A read asks for one block. The host may read
   ahead; the crate does not ask it to.
+- **A machine for a round over one partition.** A host steps a round by
+  `Participant::round_step`, which already decides what comes next. A
+  machine over it would change every host's join and decide nothing
+  more.
+- **The actions of a build and of a round as two types.** `round_step`
+  returns an `Action` with variants of a build that it never gives; its
+  text lists those it does. Two types would say so, and close no
+  decision.
 - **Compressing blocks, and checksums of blocks.** See "Packing" and
   "The file of a set".
 - **Retrying an action that failed.** See "The crate and its host".
