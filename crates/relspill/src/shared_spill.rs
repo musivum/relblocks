@@ -276,7 +276,7 @@ impl Words for &[Cell<u64>] {
 /// The partitions in force are 0 while the table is whole. The slot whose
 /// number is the partitions in force counts the outer files of the
 /// partitions kept in memory. A flag of 4 marks a partition that every
-/// participant joins together, in a round ([`Spill::set_together`]).
+/// participant joins together, in a round.
 ///
 /// # Errors
 ///
@@ -339,65 +339,65 @@ impl<'a> LocalSpill<'a> {
 /// shares are numbers not below zero and finite: with another, the rule
 /// still ends without a panic, but its choices mean nothing.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Weights {
+pub(crate) struct Weights {
     /// The share of the limit the memory, with the reserve, must pass for
     /// the first partition of a check to go,
-    pub start: f64,
+    pub(crate) start: f64,
     /// and the share it must pass for each one after it.
-    pub target: f64,
+    pub(crate) target: f64,
     /// The weight of a partition's bytes in memory once it went to disk,
     /// in the choice of the largest: 0 leaves it out.
-    pub spilled: f64,
+    pub(crate) spilled: f64,
     /// The bytes each partition on disk keeps in reserve, counted with the
     /// memory.
-    pub reserve: u64,
+    pub(crate) reserve: u64,
     /// The share of the records below which the partitions still in memory
     /// all go, once any is on disk: 0 for none.
-    pub resident: f64,
+    pub(crate) resident: f64,
     /// The most partitions a check sends, 0 for any.
-    pub per_check: u32,
+    pub(crate) per_check: u32,
 }
 
 /// The records of a process's own spill: each partition's, and those of
 /// the whole level, which a level split from a partition knows before its
 /// partitions have them all.
 #[derive(Clone, Copy, Debug)]
-pub struct Records<'a> {
+pub(crate) struct Records<'a> {
     /// The records of each partition.
-    pub each: &'a [u64],
+    pub(crate) each: &'a [u64],
     /// The records of the whole level.
-    pub total: u64,
+    pub(crate) total: u64,
 }
 
 /// The weights of the rule that splits a partition too large into a level
 /// below ([`splits`]).
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct SplitWeights {
+pub(crate) struct SplitWeights {
     /// The share of what the limit leaves besides the memory in use that
     /// the partition's size must pass.
-    pub room: f64,
+    pub(crate) room: f64,
     /// The share of its level's rows a partition must hold fewer of: more
     /// is one key, which no split parts. 0 for no such rule.
-    pub key: f64,
+    pub(crate) key: f64,
 }
 
 /// A partition read back from disk, as a node sees it before it merges
 /// or joins it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Partition {
+pub(crate) struct Partition {
     /// Its size once in memory, as the node estimates it: a grouping's
     /// groups with their index, a join's file.
-    pub size: u64,
+    pub(crate) size: u64,
     /// The memory in use besides it.
-    pub used: u64,
+    pub(crate) used: u64,
     /// The limit of the memory.
-    pub limit: u64,
+    pub(crate) limit: u64,
     /// Its rows.
-    pub rows: u64,
+    pub(crate) rows: u64,
     /// The rows of its level.
-    pub level_rows: u64,
+    pub(crate) level_rows: u64,
     /// The hash bits its level's partitions take, from bit 0.
-    pub bits: u32,
+    pub(crate) bits: u32,
 }
 
 /// Whether a partition splits into a level below by the next bits of the
@@ -405,7 +405,7 @@ pub struct Partition {
 /// memory in use, two bits are left for the level below, and, with a
 /// `key` share, it holds fewer than that share of its level's rows. A
 /// level of more bits than the hash has is refused.
-pub fn splits(weights: &SplitWeights, partition: &Partition) -> Result<bool> {
+pub(crate) fn splits(weights: &SplitWeights, partition: &Partition) -> Result<bool> {
     ensure!(
         partition.bits <= 32,
         Error::wrong_call(Rule::SplitLevel).with(partition.bits)
@@ -419,7 +419,7 @@ pub fn splits(weights: &SplitWeights, partition: &Partition) -> Result<bool> {
 
 /// What a check weighs against its limit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Memory {
+pub(crate) enum Memory {
     /// The bytes the words count, against their budget: a shared table's,
     /// every participant's chunks.
     Counted,
@@ -457,7 +457,7 @@ impl<W: Words> Spill<W> {
     /// participant did: the partitions in force are returned. A count that
     /// is no power of two, or past the words' room, is a wrong call
     /// ([`Rule::Partitions`]).
-    pub fn split(&self, partitions: u32) -> Result<u32> {
+    pub(crate) fn split(&self, partitions: u32) -> Result<u32> {
         ensure!(
             partitions.is_power_of_two() && partitions as usize <= self.words.capacity(),
             Error::wrong_call(Rule::Partitions)
@@ -542,7 +542,7 @@ impl<W: Words> Spill<W> {
     /// marked since it was chosen gives `None`, as does a check past
     /// `per_check`; one chosen while it was on disk already is returned
     /// again, and the caller frees what it holds of it.
-    pub fn evict(
+    pub(crate) fn evict(
         &self,
         weights: &Weights,
         memory: Memory,
@@ -672,7 +672,7 @@ impl<W: Words> Spill<W> {
     }
 
     /// The partition a participant starts its rounds at, spread over them.
-    pub fn start(&self) -> u32 {
+    pub(crate) fn start(&self) -> u32 {
         let partitions = u64::from(self.partitions().max(1));
         (self.words.fetch_add(START, 1) % partitions) as u32
     }
@@ -704,7 +704,7 @@ impl<W: Words> Spill<W> {
     }
 
     /// Take a partition whole: true for the one participant that did.
-    pub fn take_alone(&self, partition: u32) -> Result<bool> {
+    pub(crate) fn take_alone(&self, partition: u32) -> Result<bool> {
         self.check_partition(partition)?;
         Ok(self
             .words
@@ -715,7 +715,7 @@ impl<W: Words> Spill<W> {
 
     /// Mark a partition one that every participant joins together, in a
     /// round: as the participant that sized the table decided.
-    pub fn set_together(&self, partition: u32) -> Result<()> {
+    pub(crate) fn set_together(&self, partition: u32) -> Result<()> {
         self.check_partition(partition)?;
         self.words
             .fetch_or(self.part(partition, Field::Flags), TOGETHER);
@@ -723,7 +723,7 @@ impl<W: Words> Spill<W> {
     }
 
     /// Whether every participant joins the partition together.
-    pub fn together(&self, partition: u32) -> Result<bool> {
+    pub(crate) fn together(&self, partition: u32) -> Result<bool> {
         self.check_partition(partition)?;
         Ok(self.words.load(self.part(partition, Field::Flags)) & TOGETHER != 0)
     }

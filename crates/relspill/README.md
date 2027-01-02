@@ -7,7 +7,7 @@ and come back later. relspill decides what goes to disk and when, lays
 out the bytes of the files, and checks them when they come back. A join
 and a grouping split their rows by bits of the hash into partitions,
 some kept in memory and some sent to disk; one such split is a level,
-and a partition read back that is still too large splits again into a
+and a partition read back that is still too large can split again into a
 level below.
 
 - **No input or output.** The crate opens, reads and writes no file. A
@@ -25,9 +25,8 @@ level below.
   of a sort's runs and of a table that several processes build together
   are machines. The caller steps a machine with what it saw, and each
   step answers what to do next.
-- **Any bytes.** Bytes read back that are not what the crate wrote give
-  an error, never a crash, a call that does not end, or a read past its
-  bounds.
+- **Any bytes.** Whatever bytes are read back, a call ends, with an
+  error or with what it read, and never reads past its bounds.
 
 It is a part for an executor that runs a query over batches of rows. It
 depends on no database, and knows no type of one; its tables are those
@@ -249,15 +248,16 @@ fn main() -> Result<(), relspill::Error> {
   by frame of reference. A set's file holds the blocks, the lists of
   its partitions and a trailer. The modules `set` and `columns` and the
   items `BlockHeader` and `pack` draw every layout.
-- **The decisions.** `shared_spill` keeps the words in which a table
-  that spills counts its partitions and marks those on disk, alone or
-  shared by several processes; `plan` plans each level; `phases` steps
-  a build by several processes and its rounds over the partitions on
-  disk.
-- **The machines.** `join`, `group` and `sort` are the spills of a
-  hash join, of a grouping and of a sort's runs; `shared` is a build by
-  several processes that may spill. Each machine is plain words the
-  caller keeps where it likes, such as in memory it shares with C.
+- **The words and the plans.** `shared_spill` keeps the words in which
+  a table that spills counts its partitions and marks those on disk,
+  alone or shared by several processes, and tells the two rules by which
+  the machines decide; `plan` plans each level; `phases` counts a build
+  by several processes and steps its rounds over the partitions on disk.
+- **The machines.** They alone decide how a table spills. `join`,
+  `group` and `sort` are the spills of a hash join, of a grouping and of
+  a sort's runs; `shared` is a build by several processes that may
+  spill. Each machine is plain words the caller keeps where it likes,
+  such as in memory it shares with C.
 
 ## What the caller promises
 
