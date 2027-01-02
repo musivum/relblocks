@@ -485,8 +485,22 @@ impl Participant {
         probing
     }
 
-    /// The next action of a round over a partition, as [`Self::step`] for
-    /// a build.
+    /// The next action of a round over a partition on disk, after the
+    /// previous one is done: `reply` is the phase [`Action::Attach`]
+    /// returned, whether [`Action::ArriveAndWait`] elected this participant
+    /// or [`Action::ArriveAndDetach`] found it the last (1 or 0), and is
+    /// ignored after any other action.
+    ///
+    /// Of the actions a round gives [`Action::Attach`],
+    /// [`Action::ArriveAndWait`], [`Action::Allocate`], [`Action::Load`],
+    /// [`Action::Probe`], [`Action::ArriveAndDetach`], [`Action::Detach`],
+    /// [`Action::Free`] and [`Action::Done`]. The others are a build's.
+    ///
+    /// # Errors
+    ///
+    /// A wrong call, the participant then as it was: a participant in no
+    /// state a step makes ([`Rule::State`]), or an attach that answers a
+    /// phase past a round's last, [`ROUND_FREE`] ([`Rule::AttachPhase`]).
     pub fn round_step(&mut self, reply: u32) -> Result<Action> {
         let state = State::from_code(self.state).ok_or(Error::wrong_call(Rule::State))?;
         Ok(match state {

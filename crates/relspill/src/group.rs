@@ -3,9 +3,9 @@
 //! A grouping keeps one record for each group in a hash table, the
 //! group's keys and the states of its aggregates. When the table outgrows
 //! its memory limit, the grouping spills: the records go into the
-//! partitions of a level ([`crate::plan`]), and while the table takes
-//! more than the limit, the partition with the most bytes in memory goes
-//! to disk whole. New rows of its groups make new records in memory,
+//! partitions of a level ([`crate::plan`]), and while the table passes
+//! its share of the limit, the partition with the most bytes in memory
+//! goes to disk whole. New rows of its groups make new records in memory,
 //! which merge with those on disk once the input ends. The machine is the
 //! protocol of that spill; the host, the grouping, holds it and steps it
 //! with what it saw ([`Event`]), and does what the machine answers
@@ -32,8 +32,8 @@
 //!   records in memory until a partition goes to disk; a level below,
 //!   which splits a partition read back, writes a full chunk and fills it
 //!   again ([`Action::Flush`]). After a batch the host reports its memory
-//!   ([`Event::Grown`]), and while that passes the limit the rule of
-//!   [`Spill::evict`](crate::shared_spill::Spill::evict) picks a partition
+//!   ([`Event::Grown`]), and while that passes its share of the limit [one
+//!   rule](crate::shared_spill#which-partition-goes-to-disk) picks a partition
 //!   whose chunks the host writes and frees ([`Action::Write`]), until it
 //!   picks none.
 //! - **Flushing.** At the end of the input ([`Event::InputEnd`]) a
@@ -85,15 +85,16 @@ pub struct Params {
     /// The eighths of the limit past which the table is full: past
     /// `limit / 8 * fill` bytes, counted in whole eighths.
     pub fill: u64,
-    /// The weights of the rule that sends partitions to disk, as
-    /// [`Weights`] names them: `start`, `target` and `spilled`;
+    /// The weights of the rule that says [which partition goes to
+    /// disk](crate::shared_spill#which-partition-goes-to-disk):
+    /// `start`, `target` and `spilled`;
     pub start: f64,
     /// see `start`;
     pub target: f64,
     /// see `start`;
     pub spilled: f64,
     /// and the share of what the limit leaves a partition read back must
-    /// pass to split ([`SplitWeights::room`]).
+    /// pass [to split](crate::shared_spill#when-a-partition-splits).
     pub split_room: f64,
 }
 

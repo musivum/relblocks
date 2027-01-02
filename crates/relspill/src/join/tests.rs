@@ -235,7 +235,11 @@ fn a_full_partition_takes_a_chunk_in_memory_and_writes_on_disk() {
 
 #[test]
 fn the_rule_sends_the_largest_until_the_memory_fits() {
-    let (mut join, start, mut regions) = spilling(1 << 20);
+    let params = Params {
+        spilled: 1.0,
+        ..params(1 << 20)
+    };
+    let (mut join, start, mut regions) = spilling_with(&params);
     let partitions = start.plan.partitions;
     for (partition, bytes) in (0..partitions).zip([300_000_i64, 500_000, 200_000, 100_000]) {
         regions
@@ -266,7 +270,11 @@ fn the_rule_sends_the_largest_until_the_memory_fits() {
         join.step(Event::Grown { memory: 2 << 20 }, &mut regions.host()),
         Ok(Action::Demote(0))
     );
-    // A send that frees nothing ends the check.
+    assert_eq!(
+        join.step(sent(2 << 20), &mut regions.host()),
+        Ok(Action::Evict(0))
+    );
+    // A partition sent again that frees nothing ends the check.
     let nothing = Event::Sent {
         freed: false,
         memory: 2 << 20,
@@ -620,6 +628,7 @@ fn the_end_of_the_build_weighs_rows_not_memory() {
     let params = Params {
         start: 0.5,
         target: 0.5,
+        spilled: 1.0,
         tail: 10.0,
         ..params(limit)
     };
@@ -643,11 +652,15 @@ fn the_end_of_the_build_weighs_rows_not_memory() {
         sent(&mut join, &mut regions, 2, 20_000, 50_000),
         Action::Demote(3)
     );
-    // A send that freed nothing ends the check, the reserves still past.
-    regions.spill().add_bytes(-10_000, Some(3)).expect("bytes");
+    // It counts its bytes as before, and so is sent again. A host that
+    // reports nothing freed then ends the check, the reserves still past.
+    assert_eq!(
+        sent(&mut join, &mut regions, 3, 0, 50_000),
+        Action::Evict(3)
+    );
     let nothing = Event::Sent {
         freed: false,
-        memory: 100,
+        memory: 50_000,
     };
     assert_eq!(join.step(nothing, &mut regions.host()), Ok(Action::Done));
     // The end weighs the rows alone: partition 0 holds enough of them.
